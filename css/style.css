@@ -773,7 +773,7 @@ button {
 }
 
 .sillaba-tile.in-trascinamento {
-  position: fixed;
+  position: relative;
   z-index: 1000;
   pointer-events: none;
   transform: scale(1.1);
@@ -781,6 +781,68 @@ button {
 }
 
 .sillaba-tile.scossa { animation: scuoti 0.4s ease; }
+
+/* ---------- scienze: gli animali ---------- */
+
+.scienze-tile {
+  flex-direction: column;
+  height: auto;
+  min-width: 100px;
+  padding: 8px 10px;
+  font-size: 20px;
+  background: var(--carta);
+  border-color: var(--arancio);
+}
+.scienze-tile .figura { font-size: 48px; line-height: 1.15; }
+
+.scienze-animale {
+  align-self: center;
+  width: 100%;
+  max-width: 300px;
+  padding: 8px;
+  text-align: center;
+  background: var(--carta);
+  border: 4px dashed var(--arancio);
+  border-radius: var(--raggio);
+}
+.scienze-animale .figura { font-size: 92px; line-height: 1.1; }
+.scienze-animale .nome { font-size: 24px; font-weight: bold; }
+.scienze-animale .piatto { font-size: 40px; line-height: 1.2; }
+
+.scienze-domanda { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 8px 0; }
+.scienze-domanda .problema-testo { margin: 0; font-size: 23px; }
+.scienze-domanda .btn-audio { flex-shrink: 0; background: var(--giallo); }
+.scienze-domanda ~ .sillaba-vassoio { padding: 10px 0 12px; }
+
+.scienze-gruppi { display: flex; flex-direction: column; gap: 10px; }
+
+.scienze-gruppo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 92px;
+  padding: 6px 12px;
+  border: 4px solid;
+  border-radius: var(--raggio);
+  font-size: 17px;
+  line-height: 1.25;
+}
+.scienze-gruppo .testata { flex: 1; display: flex; align-items: center; gap: 10px; }
+.scienze-gruppo .figura { width: 38px; flex-shrink: 0; font-size: 34px; line-height: 1; text-align: center; }
+.scienze-gruppo b { font-size: 23px; }
+.scienze-gruppo .dentro { max-width: 84px; font-size: 32px; line-height: 1.2; text-align: right; }
+
+.scienze-gruppo.verde    { background: var(--verde-chiaro);    border-color: var(--verde); }
+.scienze-gruppo.rosso    { background: #fbe4e4;                border-color: var(--rosso-soft); }
+.scienze-gruppo.giallo   { background: #fdf3d3;                border-color: var(--giallo); }
+.scienze-gruppo.rosa     { background: var(--rosa-chiaro);     border-color: var(--rosa); }
+.scienze-gruppo.blu      { background: var(--blu-chiaro);      border-color: var(--blu); }
+.scienze-gruppo.viola    { background: var(--viola-chiaro);    border-color: var(--viola); }
+.scienze-gruppo.turchese { background: var(--turchese-chiaro); border-color: var(--turchese); }
+
+.scienze-animale.completata { border-style: solid; border-color: var(--verde); background: var(--verde-chiaro); }
+.scienze-gruppo.completata { box-shadow: 0 0 0 5px var(--verde); }
+.scienze-gruppo.aiuto, .scienze-tile.aiuto { outline: 6px solid var(--giallo); outline-offset: 2px; }
 
 /* ---------- matematica: forme e figure, problemi ---------- */
 

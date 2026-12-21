@@ -25,6 +25,13 @@ La home è divisa per **materia**, un solo livello di menu in più rispetto a pr
   - **🗣️ Parole** — prime parole divise in categorie semplici: Famiglia, Animali, Cibo, Oggetti.
   - **✍️ Scrivi le Lettere (dettato)** — come sopra, ma per le lettere: la voce pronuncia il suono e il bambino lo scrive col dito.
 - **🇬🇧 Inglese** — prime parole semplici in inglese, per ora la categoria Famiglia (Mum, Dad, Grandma, Grandpa, Brother, Sister, Baby), pronunciate con voce e accento inglese. Oltre al solito gioco a tocco, se il genitore attiva il riconoscimento vocale (area genitori, spento di default) compare anche "🎤 Ripeti la parola": il bambino pronuncia la parola nel microfono e viene riconosciuta in modo tollerante (piccoli errori di pronuncia vanno bene), senza mai penalità. Disponibile solo sui dispositivi/browser che supportano il riconoscimento vocale; altrove resta comunque il gioco a tocco.
+- **🔬 Scienze** — gli animali, con indovinelli da risolvere **trascinando**:
+  - **🍽️ Dai da mangiare** — un animale si presenta ("Faccio muu e ti do il latte. Cosa mangio?") e si porta il cibo giusto nel suo piatto.
+  - **🥩 Cosa mangiano** — si divide ogni animale tra erbivori, carnivori e onnivori.
+  - **🥚 Come nascono** — vivipari e ovipari.
+  - **🦴 Vertebrati e Invertebrati** — chi ha la spina dorsale e chi no.
+
+  Un animale alla volta, sei per giro. Toccando una tessera o un gruppo la voce lo legge; dopo due errori la risposta giusta si illumina e viene spiegata.
 
 Nessuna penalità sulla risposta sbagliata in nessuna attività: la scelta/tastiera/tasto si scuote un momento e si riprova subito.
 

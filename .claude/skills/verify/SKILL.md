@@ -33,13 +33,13 @@ npx http-server /path/al/repo -p 8321 -s     # oppure python3 -m http.server
    Area genitori: `.lista-profili` (`[data-scegli]` per attivare, `[data-modifica]`
    per modificare), `#btn-nuovo-bambino` crea un profilo. Le statistiche e la
    difficoltà (numScelte/maiuscole) sono PER BAMBINO; velocità/voce/suoni del dispositivo.
-0b. NAVIGAZIONE PER MATERIA: la home ha 3 pulsanti soli — `#vai-matematica`
+0b. NAVIGAZIONE PER MATERIA: la home ha 4 pulsanti soli — `#vai-scienze` (vedi punto 19), `#vai-matematica`
    (🧮, → `vaiMatematica()`: Numeri, Forme e Figure, Problemi, La Linea dei
    Numeri, Scrivi i Numeri), `#vai-italiano` (📚, → `vaiItaliano()`: Lettere,
    Sillabe, Parole, Scrivi le Lettere), `#vai-inglese` (🇬🇧, resta un modulo
    a sé, invariato). Il pulsante 🏠 da QUALSIASI schermata (anche annidata
    dentro un'attività dentro un menu materia) riporta SEMPRE alla home
-   principale (i 3 pulsanti materia), MAI al menu della materia — stesso
+   principale (i 4 pulsanti materia), MAI al menu della materia — stesso
    comportamento "un solo livello di risalita" già usato per Parole/Inglese
    (categoria → 🏠 = home, non l'elenco categorie). `vaiScrivi()` non esiste
    più: il dettato si raggiunge con `vaiDettato('numeri'|'lettere')`
@@ -206,7 +206,7 @@ npx http-server /path/al/repo -p 8321 -s     # oppure python3 -m http.server
     resto + emoji) e le 5 sillabe mescolate nel `.sillaba-vassoio`
     (`.sillaba-tile`). Trascinamento VERO con Pointer Events (non
     tocca-per-posizionare): `pointerdown` sulla tessera avvia il
-    trascinamento (la tessera passa a `position: fixed` via classe
+    trascinamento (la tessera si sposta con `transform`, senza uscire dal layout, con classe
     `.in-trascinamento` e segue il puntatore), `pointerup` usa
     `document.elementFromPoint` (nascondendo temporaneamente la tessera
     con `visibility:hidden` per leggere cosa c'è sotto) per capire su
@@ -305,6 +305,18 @@ npx http-server /path/al/repo -p 8321 -s     # oppure python3 -m http.server
       a ogni ingresso: leggere dal DOM il testo "Parti da {a}. {Aggiungi/
       Togli} {b}." per sapere quale problema è stato estratto, non
       indovinare. Verificare con `scratchpad/verify-linea-numeri.js`.
+19. Scienze (`DATA.scienze`, `vaiScienze()`): `#vai-indovinelli` →
+    `vaiIndovinelloCibo()` (trascinare `.scienze-tile[data-cibo]` su
+    `#scienze-animale`; la risposta è in `DATA.scienze.indovinelli`, da
+    ritrovare col testo di `.problema-testo`) e `[data-tema=dieta|nascita|
+    scheletro]` → `vaiDividiAnimali(tema)` (trascinare `#animale-tile` sul
+    `[data-gruppo-animali]` giusto, 6 animali per giro, poi si torna al
+    menu Scienze). Rilascio fuori da ogni zona = nessun errore; solo tocco =
+    lettura vocale; due errori = classe `.aiuto` sulla risposta giusta. Se
+    si sale di livello a metà giro, si riprende dall'animale successivo.
+    `rendiTrascinabile()` è condivisa con Sillabe: toccandola, riprovare
+    entrambe. Gli animali vanno nei gruppi solo se il caso è netto (es. lo
+    squalo non compare in "Come nascono").
 
 ## Attenzioni
 

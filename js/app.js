@@ -805,12 +805,14 @@
         <button class="btn-modulo indaco" id="vai-matematica"><span class="emoji">🧮</span> Matematica</button>
         <button class="btn-modulo verde" id="vai-italiano"><span class="emoji">📚</span> Italiano</button>
         <button class="btn-modulo rosa" id="vai-inglese"><span class="emoji">🇬🇧</span> Inglese</button>
+        <button class="btn-modulo arancio" id="vai-scienze"><span class="emoji">🔬</span> Scienze</button>
       </div>
     `);
 
     document.getElementById('vai-matematica').addEventListener('click', () => { parla('Matematica!'); vaiMatematica(); });
     document.getElementById('vai-italiano').addEventListener('click', () => { parla('Italiano!'); vaiItaliano(); });
     document.getElementById('vai-inglese').addEventListener('click', () => { parla('Inglese!'); vaiCategorie('inglese'); });
+    document.getElementById('vai-scienze').addEventListener('click', () => { parla('Scienze!'); vaiScienze(); });
 
     collegaGenitori();
   }
@@ -1038,44 +1040,55 @@
       parla(incoraggiamento());
     }
 
-    function avviaTrascinamento(tile, evIniziale) {
-      const g = generazione;
-      const rect = tile.getBoundingClientRect();
-      const offsetX = evIniziale.clientX - rect.left;
-      const offsetY = evIniziale.clientY - rect.top;
-      tile.style.width = rect.width + 'px';
-      tile.style.height = rect.height + 'px';
-      tile.classList.add('in-trascinamento');
-
-      const posiziona = (x, y) => {
-        tile.style.left = (x - offsetX) + 'px';
-        tile.style.top = (y - offsetY) + 'px';
-      };
-      posiziona(evIniziale.clientX, evIniziale.clientY);
-
-      const onMove = (ev) => { if (g === generazione) posiziona(ev.clientX, ev.clientY); };
-      const onUp = (ev) => {
-        document.removeEventListener('pointermove', onMove);
-        document.removeEventListener('pointerup', onUp);
-        if (g !== generazione) return;
-
-        tile.classList.remove('in-trascinamento');
-        tile.style.left = ''; tile.style.top = ''; tile.style.width = ''; tile.style.height = '';
-
-        tile.style.visibility = 'hidden';
-        const sotto = document.elementFromPoint(ev.clientX, ev.clientY);
-        tile.style.visibility = '';
-        const riga = sotto && sotto.closest('.sillaba-riga');
-
+    app.querySelectorAll('.sillaba-tile').forEach(tile => {
+      rendiTrascinabile(tile, '.sillaba-riga', (riga) => {
         if (riga && riga.dataset.sillaba === tile.dataset.sillaba) agganciaGiusta(tile, riga);
         else rifiuta(tile);
+      });
+    });
+  }
+
+  /* Trascinamento con Pointer Events: l'elemento segue il dito e al
+     rilascio si chiama onRilascio(zona, mosso), dove zona è l'elemento
+     `selettoreZona` sotto il dito (o null) e mosso è false se è stato
+     solo un tocco. */
+  function rendiTrascinabile(tile, selettoreZona, onRilascio) {
+    tile.addEventListener('pointerdown', (evIniziale) => {
+      evIniziale.preventDefault();
+      if (tile.classList.contains('in-trascinamento')) return;
+      const g = generazione;
+      const dito = evIniziale.pointerId;
+      let mosso = false;
+      tile.classList.remove('scossa');
+      tile.classList.add('in-trascinamento');
+
+      // solo transform: la tessera resta nel layout, così la pagina non si
+      // ricompone e le zone di rilascio non si spostano sotto il dito
+      const posiziona = (x, y) => {
+        tile.style.transform = `translate(${x - evIniziale.clientX}px, ${y - evIniziale.clientY}px) scale(1.1)`;
+      };
+
+      const onMove = (ev) => {
+        if (g !== generazione || ev.pointerId !== dito) return;
+        if (Math.hypot(ev.clientX - evIniziale.clientX, ev.clientY - evIniziale.clientY) > 10) mosso = true;
+        posiziona(ev.clientX, ev.clientY);
+      };
+      const fine = (ev) => {
+        if (ev.pointerId !== dito) return;
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', fine);
+        document.removeEventListener('pointercancel', fine);
+        if (g !== generazione) return;
+
+        // finché ha la classe non riceve eventi: elementFromPoint vede sotto
+        const sotto = document.elementFromPoint(ev.clientX, ev.clientY);
+        tile.classList.remove('in-trascinamento');
+        tile.style.transform = '';
+        if (ev.type === 'pointerup') onRilascio(sotto && sotto.closest(selettoreZona), mosso);
       };
       document.addEventListener('pointermove', onMove);
-      document.addEventListener('pointerup', onUp);
-    }
-
-    app.querySelectorAll('.sillaba-tile').forEach(tile => {
-      tile.addEventListener('pointerdown', (ev) => { ev.preventDefault(); avviaTrascinamento(tile, ev); });
+      document.addEventListener('pointerup', fine);
+      document.addEventListener('pointercancel', fine);
     });
   }
 
@@ -1359,6 +1372,185 @@
         }
       });
     });
+  }
+
+  /* ---------- SCIENZE: gli animali ----------
+     Un indovinello alla volta: o si porta il cibo all'animale, o si
+     porta l'animale nel gruppo giusto. Toccare (senza trascinare) una
+     tessera o un gruppo lo fa leggere ad alta voce. */
+
+  const maiuscolaIniziale = (t) => t[0].toUpperCase() + t.slice(1);
+  const mescola = (lista) => {
+    const l = [...lista];
+    for (let i = l.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [l[i], l[j]] = [l[j], l[i]];
+    }
+    return l;
+  };
+
+  function vaiScienze() {
+    const temi = DATA.scienze.temi.map(t => `
+      <button class="btn-modulo arancio" data-tema="${t.id}"><span class="emoji">${t.emoji}</span> ${t.titolo}</button>`).join('');
+    render(`
+      ${barra('🔬 Scienze')}
+      <div class="menu-moduli" style="justify-content:center">
+        <button class="btn-modulo arancio" id="vai-indovinelli"><span class="emoji">🍽️</span> Dai da mangiare</button>
+        ${temi}
+      </div>
+    `);
+    collegaCasa();
+    document.getElementById('vai-indovinelli').addEventListener('click', () => vaiIndovinelloCibo());
+    app.querySelectorAll('[data-tema]').forEach(btn => {
+      const tema = DATA.scienze.temi.find(t => t.id === btn.dataset.tema);
+      btn.addEventListener('click', () => vaiDividiAnimali(tema));
+    });
+  }
+
+  function scuoti(el) {
+    el.classList.add('scossa');
+    dopo(400, () => el.classList.remove('scossa'));
+  }
+
+  function vaiIndovinelloCibo() {
+    const attivita = 'scienze-cibo';
+    const ind = scegliBersaglio(DATA.scienze.indovinelli, attivita);
+    const animale = DATA.scienze.animali[ind.id];
+    const cibi = DATA.scienze.cibi;
+    const scelte = mescola([ind.cibo, ...mescola(ind.sbagliati).slice(0, numScelteEffettive(attivita) - 1)]);
+
+    render(`
+      ${barra('🔬 Scienze')}
+      ${barraLivello()}
+      <div class="scienze-domanda">
+        <div class="problema-testo">${ind.testo}</div>
+        <button class="btn-tondo btn-audio" id="btn-domanda" aria-label="Ascolta">🔊</button>
+      </div>
+      <div class="scienze-animale" id="scienze-animale">
+        <div class="figura">${animale.emoji}</div>
+        <div class="nome">${mostraTesto(animale.nome)}</div>
+        <div class="piatto" id="piatto">🍽️</div>
+      </div>
+      <div class="sillaba-vassoio">
+        ${scelte.map(c => `
+          <div class="sillaba-tile scienze-tile" data-cibo="${c}">
+            <span class="figura">${cibi[c].emoji}</span>${mostraTesto(cibi[c].nome)}
+          </div>`).join('')}
+      </div>
+    `);
+    collegaCasa();
+    parla(ind.testo);
+    document.getElementById('btn-domanda').addEventListener('click', () => parla(ind.testo));
+
+    let risolto = false;
+    let errori = 0;
+    app.querySelectorAll('.scienze-tile').forEach(tile => {
+      const cibo = cibi[tile.dataset.cibo];
+      rendiTrascinabile(tile, '#scienze-animale', (zona, mosso) => {
+        if (risolto) return;
+        if (!zona) { if (!mosso) parla(cibo.con); return; }
+        if (tile.dataset.cibo === ind.cibo) {
+          risolto = true;
+          tile.remove();
+          document.getElementById('piatto').textContent = `${cibo.emoji} 😋`;
+          zona.classList.add('completata');
+          festeggiaMascotte();
+          const salito = registra(attivita, ind.id, true);
+          parlaEPoi(`${lode()} ${maiuscolaIniziale(animale.con)} mangia ${cibo.con}!`, { festa: true }, salito
+            ? () => vaiLivelloSuperato(vaiIndovinelloCibo, livelloGlobale(P()))
+            : vaiIndovinelloCibo);
+          return;
+        }
+        errori++;
+        registra(attivita, ind.id, false);
+        scuoti(tile);
+        if (errori >= 2) {
+          app.querySelector(`[data-cibo="${ind.cibo}"]`).classList.add('aiuto');
+          parla(`${incoraggiamento()} ${maiuscolaIniziale(animale.con)} mangia ${cibi[ind.cibo].con}.`);
+        } else {
+          parla(incoraggiamento());
+        }
+      });
+    });
+  }
+
+  const ANIMALI_PER_GIRO = 6;
+
+  function vaiDividiAnimali(tema) {
+    const attivita = 'scienze-' + tema.id;
+    const perGruppo = ANIMALI_PER_GIRO / tema.gruppi.length;
+    const giro = mescola(tema.gruppi.flatMap(g =>
+      mescola(g.animali).slice(0, perGruppo).map(id => ({ id, gruppo: g }))));
+    let indice = 0;
+
+    function mostra() {
+      const { id, gruppo: giusto } = giro[indice];
+      const animale = DATA.scienze.animali[id];
+      const nome = maiuscolaIniziale(animale.con);
+      const domanda = `${nome}. ${tema.domanda}`;
+
+      render(`
+        ${barra('🔬 Scienze')}
+        ${barraLivello()}
+        <div class="scienze-gruppi">
+          ${tema.gruppi.map(g => `
+            <div class="scienze-gruppo ${g.colore}" data-gruppo-animali="${g.id}">
+              <div class="testata"><span class="figura">${g.emoji}</span>
+                <span><b>${mostraTesto(g.titolo)}</b><br>${g.descrizione}</span></div>
+              <div class="dentro">${giro.slice(0, indice).filter(x => x.gruppo === g).map(x => DATA.scienze.animali[x.id].emoji).join(' ')}</div>
+            </div>`).join('')}
+        </div>
+        <div class="scienze-domanda">
+          <div class="problema-testo">${tema.domanda}</div>
+          <button class="btn-tondo btn-audio" id="btn-domanda" aria-label="Ascolta">🔊</button>
+        </div>
+        <div class="sillaba-vassoio">
+          <div class="sillaba-tile scienze-tile" id="animale-tile" data-animale="${id}">
+            <span class="figura">${animale.emoji}</span>${mostraTesto(animale.nome)}
+          </div>
+        </div>
+      `);
+      collegaCasa();
+      parla(indice === 0 ? `Porta l'animale nel gruppo giusto. ${domanda}` : domanda);
+      document.getElementById('btn-domanda').addEventListener('click', () => parla(domanda));
+      app.querySelectorAll('.scienze-gruppo').forEach(el => {
+        const g = tema.gruppi.find(x => x.id === el.dataset.gruppoAnimali);
+        el.addEventListener('click', () => { if (!risolto) parla(`${g.titolo}. ${g.descrizione}`); });
+      });
+
+      let risolto = false;
+      let errori = 0;
+      const tile = document.getElementById('animale-tile');
+      rendiTrascinabile(tile, '.scienze-gruppo', (zona, mosso) => {
+        if (risolto) return;
+        if (!zona) { if (!mosso) parla(domanda); return; }
+        if (zona.dataset.gruppoAnimali === giusto.id) {
+          risolto = true;
+          tile.remove();
+          zona.querySelector('.dentro').append(' ' + animale.emoji);
+          zona.classList.add('completata');
+          festeggiaMascotte();
+          const salito = registra(attivita, id, true);
+          indice++;
+          const prossimo = indice < giro.length ? mostra : vaiScienze;
+          parlaEPoi(`${lode()} ${nome} ${giusto.fatto}!`, { festa: true }, salito
+            ? () => vaiLivelloSuperato(prossimo, livelloGlobale(P()))
+            : prossimo);
+          return;
+        }
+        errori++;
+        registra(attivita, id, false);
+        scuoti(tile);
+        if (errori >= 2) {
+          app.querySelector(`[data-gruppo-animali="${giusto.id}"]`).classList.add('aiuto');
+          parla(`${incoraggiamento()} ${nome} ${giusto.fatto}.`);
+        } else {
+          parla(incoraggiamento());
+        }
+      });
+    }
+
+    mostra();
   }
 
   /* ---------- DETTAGLIO: una cosa sola, grande, con audio ---------- */
@@ -2312,6 +2504,20 @@
     'completa': '🧩 Completa la parola',
     'scrivi-numeri': '✍️ Scrivi numeri',
     'scrivi-lettere': '✍️ Scrivi lettere',
+    'forme': '🔷 Forme e figure',
+    'problemi': '➕ Problemi',
+    'linea': '➖ Linea dei numeri',
+    'sillabe-b': '🧩 Sillabe B',
+    'sillabe-c': '🧩 Sillabe C',
+    'sillabe-f': '🧩 Sillabe F',
+    'sillabe-m': '🧩 Sillabe M',
+    'sillabe-s': '🧩 Sillabe S',
+    'trova-inglese': '🇬🇧 Trova inglese',
+    'ripeti-inglese': '🎤 Ripeti in inglese',
+    'scienze-cibo': '🍽️ Dai da mangiare',
+    'scienze-dieta': '🥩 Cosa mangiano',
+    'scienze-nascita': '🥚 Come nascono',
+    'scienze-scheletro': '🦴 Vertebrati e invertebrati',
   };
 
   function bloccoProgressi() {
