@@ -372,6 +372,108 @@ const DATA = {
       { id: 'ln-10', op: '-', a: 20, b: 8 },
     ],
   },
+
+  scienze: {
+    // "con" = nome con l'articolo, per le frasi pronunciate
+    animali: {
+      mucca:      { nome: 'mucca',      con: 'la mucca',      emoji: '🐄' },
+      cavallo:    { nome: 'cavallo',    con: 'il cavallo',    emoji: '🐴' },
+      coniglio:   { nome: 'coniglio',   con: 'il coniglio',   emoji: '🐰' },
+      pecora:     { nome: 'pecora',     con: 'la pecora',     emoji: '🐑' },
+      elefante:   { nome: 'elefante',   con: "l'elefante",    emoji: '🐘' },
+      giraffa:    { nome: 'giraffa',    con: 'la giraffa',    emoji: '🦒' },
+      squalo:     { nome: 'squalo',     con: 'lo squalo',     emoji: '🦈' },
+      leone:      { nome: 'leone',      con: 'il leone',      emoji: '🦁' },
+      tigre:      { nome: 'tigre',      con: 'la tigre',      emoji: '🐯' },
+      aquila:     { nome: 'aquila',     con: "l'aquila",      emoji: '🦅' },
+      coccodrillo: { nome: 'coccodrillo', con: 'il coccodrillo', emoji: '🐊' },
+      gallina:    { nome: 'gallina',    con: 'la gallina',    emoji: '🐔' },
+      volpe:      { nome: 'volpe',      con: 'la volpe',      emoji: '🦊' },
+      maiale:     { nome: 'maiale',     con: 'il maiale',     emoji: '🐷' },
+      orso:       { nome: 'orso',       con: "l'orso",        emoji: '🐻' },
+      gatto:      { nome: 'gatto',      con: 'il gatto',      emoji: '🐱' },
+      cane:       { nome: 'cane',       con: 'il cane',       emoji: '🐶' },
+      delfino:    { nome: 'delfino',    con: 'il delfino',    emoji: '🐬' },
+      uccellino:  { nome: 'uccellino',  con: "l'uccellino",   emoji: '🐦' },
+      tartaruga:  { nome: 'tartaruga',  con: 'la tartaruga',  emoji: '🐢' },
+      pinguino:   { nome: 'pinguino',   con: 'il pinguino',   emoji: '🐧' },
+      rana:       { nome: 'rana',       con: 'la rana',       emoji: '🐸' },
+      pesce:      { nome: 'pesce',      con: 'il pesce',      emoji: '🐟' },
+      coccinella: { nome: 'coccinella', con: 'la coccinella', emoji: '🐞' },
+      farfalla:   { nome: 'farfalla',   con: 'la farfalla',   emoji: '🦋' },
+      ragno:      { nome: 'ragno',      con: 'il ragno',      emoji: '🕷️' },
+      polpo:      { nome: 'polpo',      con: 'il polpo',      emoji: '🐙' },
+      lumaca:     { nome: 'lumaca',     con: 'la lumaca',     emoji: '🐌' },
+      ape:        { nome: 'ape',        con: "l'ape",         emoji: '🐝' },
+      scoiattolo: { nome: 'scoiattolo', con: 'lo scoiattolo', emoji: '🐿️' },
+      scimmia:    { nome: 'scimmia',    con: 'la scimmia',    emoji: '🐵' },
+      panda:      { nome: 'panda',      con: 'il panda',      emoji: '🐼' },
+    },
+
+    cibi: {
+      erba:    { nome: 'erba',    con: "l'erba",      emoji: '🌿' },
+      carota:  { nome: 'carota',  con: 'la carota',   emoji: '🥕' },
+      carne:   { nome: 'carne',   con: 'la carne',    emoji: '🥩' },
+      pesce:   { nome: 'pesce',   con: 'il pesce',    emoji: '🐟' },
+      banana:  { nome: 'banana',  con: 'la banana',   emoji: '🍌' },
+      fiori:   { nome: 'fiori',   con: 'il nettare dei fiori', emoji: '🌸' },
+      ghianda: { nome: 'ghianda', con: 'la ghianda',  emoji: '🌰' },
+      bambu:   { nome: 'bambù',   con: 'il bambù',    emoji: '🎋' },
+      foglie:  { nome: 'foglie',  con: 'le foglie',   emoji: '🍃' },
+      mais:    { nome: 'mais',    con: 'il mais',     emoji: '🌽' },
+    },
+
+    /* "sbagliati" è scritto a mano per ogni indovinello: solo cibi che
+       quell'animale non mangia davvero, altrimenti una risposta sensata
+       (es. l'erba al coniglio) verrebbe segnata come errore. */
+    indovinelli: [
+      { id: 'mucca',      cibo: 'erba',    testo: 'Faccio muu e ti do il latte. Cosa mangio?',            sbagliati: ['carne', 'pesce', 'ghianda'] },
+      { id: 'coniglio',   cibo: 'carota',  testo: 'Ho le orecchie lunghe e faccio i salti. Cosa mangio?', sbagliati: ['carne', 'pesce', 'mais'] },
+      { id: 'leone',      cibo: 'carne',   testo: 'Ho la criniera e faccio un forte ruggito. Cosa mangio?', sbagliati: ['erba', 'carota', 'banana', 'fiori'] },
+      { id: 'squalo',     cibo: 'pesce',   testo: 'Nuoto nel mare e ho tanti denti. Cosa mangio?',        sbagliati: ['erba', 'carota', 'banana', 'ghianda'] },
+      { id: 'scimmia',    cibo: 'banana',  testo: 'Mi arrampico sugli alberi con la coda. Cosa mangio?',  sbagliati: ['carne', 'pesce', 'erba'] },
+      { id: 'ape',        cibo: 'fiori',   testo: 'Volo, faccio zzz e preparo il miele. Cosa mangio?',    sbagliati: ['carne', 'carota', 'pesce', 'ghianda'] },
+      { id: 'scoiattolo', cibo: 'ghianda', testo: 'Ho una grande coda morbida e vivo nel bosco. Cosa mangio?', sbagliati: ['carne', 'pesce', 'bambu'] },
+      { id: 'panda',      cibo: 'bambu',   testo: 'Sono un orso bianco e nero. Cosa mangio?',             sbagliati: ['carne', 'pesce', 'fiori'] },
+      { id: 'giraffa',    cibo: 'foglie',  testo: 'Ho il collo lunghissimo e arrivo in cima agli alberi. Cosa mangio?', sbagliati: ['carne', 'pesce', 'mais'] },
+      { id: 'gallina',    cibo: 'mais',    testo: 'Faccio coccodè e depongo le uova. Cosa mangio?',       sbagliati: ['bambu', 'banana', 'ghianda'] },
+      { id: 'gatto',      cibo: 'pesce',   testo: 'Ho i baffi e faccio miao. Cosa mangio?',               sbagliati: ['erba', 'carota', 'ghianda', 'banana'] },
+    ],
+
+    /* "fatto" completa la frase "La mucca ..." ed è usato sia come
+       spiegazione quando si indovina sia come aiuto dopo due errori. */
+    temi: [
+      {
+        id: 'dieta', titolo: 'Cosa mangiano', emoji: '🥩', domanda: 'Cosa mangia?',
+        gruppi: [
+          { id: 'erbivori',  titolo: 'Erbivori',  descrizione: 'Si nutrono di piante.', emoji: '🌿', colore: 'verde', fatto: 'mangia le piante',
+            animali: ['mucca', 'cavallo', 'coniglio', 'pecora', 'elefante', 'giraffa'] },
+          { id: 'carnivori', titolo: 'Carnivori', descrizione: 'Si nutrono di carne.', emoji: '🥩', colore: 'rosso', fatto: 'mangia la carne',
+            animali: ['squalo', 'leone', 'tigre', 'aquila', 'coccodrillo'] },
+          { id: 'onnivori',  titolo: 'Onnivori',  descrizione: 'Si nutrono sia di piante che di carne.', emoji: '🍎🥩', colore: 'giallo', fatto: 'mangia sia le piante che la carne',
+            animali: ['gallina', 'volpe', 'maiale', 'orso'] },
+        ],
+      },
+      {
+        id: 'nascita', titolo: 'Come nascono', emoji: '🥚', domanda: 'Come nasce?',
+        gruppi: [
+          { id: 'vivipari', titolo: 'Vivipari', descrizione: 'Nascono già formati nella pancia della mamma.', emoji: '🤰', colore: 'rosa', fatto: 'nasce dalla pancia della mamma',
+            animali: ['gatto', 'cane', 'mucca', 'cavallo', 'coniglio', 'elefante', 'delfino'] },
+          { id: 'ovipari',  titolo: 'Ovipari',  descrizione: 'Nascono da uova.', emoji: '🥚', colore: 'blu', fatto: "nasce dall'uovo",
+            animali: ['uccellino', 'gallina', 'tartaruga', 'pinguino', 'rana', 'coccodrillo'] },
+        ],
+      },
+      {
+        id: 'scheletro', titolo: 'Vertebrati e Invertebrati', emoji: '🦴', domanda: 'Ha la spina dorsale?',
+        gruppi: [
+          { id: 'vertebrati',   titolo: 'Vertebrati',   descrizione: 'Hanno una spina dorsale.', emoji: '🦴', colore: 'viola', fatto: 'ha la spina dorsale',
+            animali: ['cane', 'uccellino', 'pesce', 'rana', 'gatto', 'tartaruga', 'cavallo'] },
+          { id: 'invertebrati', titolo: 'Invertebrati', descrizione: 'Non hanno una spina dorsale.', emoji: '🐌', colore: 'turchese', fatto: 'non ha la spina dorsale',
+            animali: ['coccinella', 'farfalla', 'ragno', 'polpo', 'lumaca', 'ape'] },
+        ],
+      },
+    ],
+  },
 };
 
 /* Frasi di rinforzo positivo e di incoraggiamento (mai punitive).
