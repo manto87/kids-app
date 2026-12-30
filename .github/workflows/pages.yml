@@ -15,7 +15,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g playwright && playwright install --with-deps chromium
+      - run: NODE_PATH=$(npm root -g) node test/verifica.js
+
   deploy:
+    needs: prove
     runs-on: ubuntu-latest
     environment:
       name: github-pages

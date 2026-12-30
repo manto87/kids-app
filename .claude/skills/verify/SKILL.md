@@ -13,6 +13,19 @@ App statica senza build: basta un server statico e un browser.
 npx http-server /path/al/repo -p 8321 -s     # oppure python3 -m http.server
 ```
 
+## Prove automatiche (partire da qui)
+
+```bash
+NODE_PATH=$(npm root -g) node test/verifica.js           # tutte, ~25 s
+NODE_PATH=$(npm root -g) node test/verifica.js microfono # solo quelle col nome indicato
+```
+
+Coprono voce, microfono, riconoscimento, sillabe, scienze, apertura di ogni
+schermata, schermi piccoli e offline. `test/safari-finto.js` imita i difetti di
+Safari nella sintesi vocale: ogni nuova funzione che parla va provata con quello.
+Girano anche nel workflow di pubblicazione: se falliscono, non si pubblica.
+Gli script `scratchpad/...` citati sotto non esistono più.
+
 ## Guida con Playwright (headless)
 
 - Usare il modulo `playwright` globale: `NODE_PATH=/opt/node22/lib/node_modules node script.js`
@@ -165,30 +178,19 @@ npx http-server /path/al/repo -p 8321 -s     # oppure python3 -m http.server
     italiane (carta sbagliata non si disabilita, figura dopo 2 errori:
     `if (idModulo === 'parole' || idModulo === 'inglese')`).
 
-    Riconoscimento vocale (`🎤 Ripeti la parola`, SOLO Inglese): richiede
-    ENTRAMBE `dispositivo.riconoscimentoVocale === true` (interruttore in
-    area genitori, spento di default, consenso esplicito perché l'audio va a
-    un servizio cloud) E `riconoscimentoDisponibile()` (il browser espone
-    `SpeechRecognition`/`webkitSpeechRecognition`) — altrimenti il pulsante
-    non esiste nel DOM. In headless non c'è un motore vocale reale: mockare
-    `window.SpeechRecognition` con `page.addInitScript` PRIMA di `page.goto`,
-    con una classe finta che il test controlla (`start()` non fa nulla di
-    reale, il test invoca a piacere `recognitionInstance.onresult({results:
-    [[{transcript: '...'}]]})` o `.onerror({error: 'no-speech'})` seguito da
-    `.onend()`). `pronunciaRiconosciuta(trascrizione, bersaglio)` accetta
-    corrispondenza esatta, parola intera contenuta, o distanza di
-    Levenshtein ≤1 (funzione `distanza()`) — tollerante a piccoli errori di
-    trascrizione, MAI una penalità vera (si può sempre riprovare). Le
-    callback controllano `generazione` (stesso meccanismo di `dopo()`) prima
-    di toccare il DOM, e il pulsante 🏠 chiama `recognition.abort()` se si
-    naviga via mentre si sta ascoltando. Gestiti anche `onnomatch` (alcuni
-    browser lo emettono al posto di `result` quando non trovano nessuna
-    corrispondenza sicura — senza gestirlo la parola veniva detta ma non
-    succedeva visibilmente nulla, bug segnalato e corretto) e una rete di
-    sicurezza (`setTimeout` di 7s): se il motore non emette PROPRIO NESSUN
-    evento (capita su alcuni dispositivi/browser), l'interfaccia si sblocca
-    comunque da sola invece di restare "in ascolto" per sempre senza
-    feedback. Verificare con `scratchpad/verify-inglese.js`.
+    `🎤 Ripeti la parola` (SOLO Inglese, `vaiRipeti(cat, modo)`): dipende da
+    `dispositivo.microfono` = `'spento'` (default) | `'riascolta'` | `'riconosci'`
+    (il vecchio `riconoscimentoVocale: true` diventa `'riconosci'`).
+    `modoMicrofono()` dà il modo effettivo sul dispositivo.
+    - *riascolta*: `Voce.registra()` raccoglie i campioni con uno
+      ScriptProcessor (NON MediaRecorder, inaffidabile nelle app sulla Home di
+      iPhone), si ferma da sola dopo 0,9 s di silenzio, taglia i silenzi e alza
+      il volume; poi `Voce.riproduci()`. Attività `riascolta-inglese`.
+    - *riconosci*: `Voce.riconosci()` usa `interimResults` perché Safari spesso
+      non consegna mai il risultato finale. Se il motore tace è un `guasto`, non
+      un errore del bambino: si passa a *riascolta* (dopo 2 guasti per sempre).
+      Su iPhone installata (`riconoscimentoAffidabile()`) non viene proposto.
+    `allUscita(fn)` spegne il microfono a ogni cambio di schermata.
 16. Sillabe (`DATA.sillabe.gruppi`: 5 gruppi per lettera — B/C/F/M/S —
     ciascuno con `sillabe` (5 stringhe) e `vocaboli` (mappa sillaba→POOL di
     2-3 parole possibili, oggetti `{id, resto, completa, emoji}` con
@@ -221,34 +223,22 @@ npx http-server /path/al/repo -p 8321 -s     # oppure python3 -m http.server
     parola completa con lode, e se scatta un livello si passa da
     `vaiLivelloSuperato` prima di tornare al gioco (stesso smistamento
     degli altri giochi) — quando TUTTE le 5 parole sono complete si torna
-    a `vaiSillabeGruppi()`. Sillaba sbagliata (anche rilasciata fuori da
-    ogni riga) → `registra(..., false)`, la tessera torna al vassoio con
+    a `vaiSillabeGruppi()`. Solo tocco → legge la sillaba; rilascio
+    fuori da ogni riga → nessun errore. Sillaba sbagliata → `registra(..., false)`, la tessera torna al vassoio con
     l'animazione `.scossa` (stesso `@keyframes scuoti` di altri giochi) e
     un incoraggiamento vocale, MAI una vera penalità. Ogni ingresso nel
     gioco rigenera tutto da zero (nessuno stato a metà persistito — se un
     livello sale a metà gruppo, tornando indietro il gruppo riparte da
     capo). Verificare con `scratchpad/verify-sillabe.js`.
-17. Diagnostica microfono (`🔬 Prova il microfono`, area genitori — pulsante
-    `#btn-diagnostica-voce`, visibile solo se `riconoscimentoDisponibile()`):
-    `vaiDiagnosticaVoce()` prova SEPARATAMENTE (1) `navigator.mediaDevices.
-    getUserMedia({audio:true})` — mostra un errore specifico se il permesso
-    è negato, altrimenti una barra di livello (`misuraLivelloMicrofono()`,
-    ~1,8s via `AudioContext`/`AnalyserNode`) — e (2) un vero tentativo di
-    `SpeechRecognition` (8s di timeout), riportando l'esito grezzo
-    (`result`/`nomatch`/`error`/timeout) invece del messaggio semplificato
-    del gioco vero. Rileva anche se l'app è "installata" sulla schermata
-    Home (`navigator.standalone` su iOS, o `matchMedia('(display-mode:
-    standalone)')`) e lo segnala esplicitamente: su iPhone è la causa più
-    comune di riconoscimento che non risponde MAI (nessun evento, sempre
-    timeout) — Safari spesso non fa funzionare `SpeechRecognition` nelle
-    PWA installate, mentre funziona (o almeno risponde con un errore
-    chiaro) se il sito è aperto normalmente in Safari. Nei test: mockare
-    `navigator.mediaDevices.getUserMedia`, `window.AudioContext` (un
-    oggetto finto con `createMediaStreamSource`/`createAnalyser`/`close`
-    basta) e `window.SpeechRecognition`/`webkitSpeechRecognition`, ed
-    eventualmente `Object.defineProperty(window.navigator, 'standalone',
-    {value:true})` per simulare l'installazione. Verificare con
-    `scratchpad/verify-diagnostica-voce.js`.
+17. Prova audio (`#btn-diagnostica-voce`, sempre presente in area genitori):
+    `vaiDiagnosticaVoce()`, tre prove indipendenti (`#btn-prova-voce`,
+    `#btn-prova-mic`, `#btn-prova-ricon`) e `#btn-copia` per il riassunto.
+17b. Voce (`js/voce.js`): mai chiamare `speechSynthesis` altrove. `parla()`
+    lascia 160 ms fra `cancel()` e `speak()` (Safari altrimenti perde la frase),
+    riprova con la voce di base se non parte entro 2,5 s e chiama SEMPRE
+    `alFine(interrotta)`, una volta sola. `Voce.muta()` = due frasi di fila non
+    pronunciate → avviso `.avviso-voce` in home. Per una frase seguita da
+    un'altra usare `parlaEAggiungi()`, non un `dopo()` a tempo fisso.
 18. Matematica (`vai-matematica` in home → `vaiMatematica()`, menu con
     "🔷 Forme e Figure" e "➕ Problemi"). Prima e unica attività dell'app
     con una vera **tastiera numerica** (`tastieraNumericaHtml()`/
