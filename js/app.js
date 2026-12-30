@@ -31,13 +31,15 @@
                           // salire di livello Gino (mai azzerato, è un traguardo)
     accessoriStagione: {}, // chiave accessorio → stagione fissata al momento
                             // dello sblocco (solo per gli accessori stagionali)
+    percorso: null,      // percorso di oggi: { data, tappe, indice, giri }
+    percorsiFatti: [],   // giorni (AAAA-MM-GG) con il percorso completato
   });
 
   // aggiunge i campi mancanti a profili vecchi (migrazione morbida)
   const completaProfilo = (p) => ({
     numScelte: 2, maiuscole: true, adattiva: true,
     livelli: {}, recenti: {}, statistiche: {}, progressoGlobale: 0,
-    accessoriStagione: {}, ...p,
+    accessoriStagione: {}, percorso: null, percorsiFatti: [], ...p,
   });
 
   // profilo di scorta, usato solo prima che ne esista uno vero (onboarding)
@@ -210,7 +212,7 @@
       <div class="barra-livello" aria-label="Livello ${livello}, ${verso} su ${SUCCESSI_PER_LIVELLO} verso il prossimo livello">
         <div class="mini-gino">${mascotte('normale', 52, accessoriSbloccati(livello), prof.accessoriStagione)}</div>
         <div class="livello-info">
-          <div class="livello-numero">Livello ${livello}</div>
+          <div class="livello-numero">Livello ${livello}${inPercorso ? `<span class="pallini">${pallini(prof.percorso)}</span>` : ''}</div>
           <div class="barra-progresso"><div class="riempimento" style="width:${percento}%"></div></div>
         </div>
       </div>`;
@@ -624,6 +626,8 @@
     const vecchie = daSpegnere;
     daSpegnere = [];
     vecchie.forEach(fn => fn());
+    const festa = document.getElementById('mascotte-pop');
+    if (festa) festa.remove();
     app.innerHTML = html;
     app.scrollTop = 0;
     window.scrollTo(0, 0);
@@ -715,12 +719,16 @@
         <button class="btn-grande" id="btn-inizia" ${genereScelto ? '' : 'disabled'}>
           ${esistente ? '💾 Salva' : (primo ? '🚀 Inizia!' : '➕ Crea')}
         </button>
+        ${primo ? `
+          <button class="btn-valore" id="btn-ho-copia">📂 Ho una copia salvata</button>
+          <div id="zona-ripristino" class="nota"></div>` : ''}
         ${esistente && profili.length > 1
           ? `<button class="btn-elimina" id="btn-elimina">🗑️ Elimina questo bambino</button>` : ''}
       </div>
     `);
 
     if (!primo) collegaCasa();
+    else collegaRipristino(document.getElementById('btn-ho-copia'), document.getElementById('zona-ripristino'), () => vaiHome());
 
     conConferma(document.getElementById('btn-elimina'), () => {
       profili = profili.filter(p => p.id !== esistente.id);
@@ -771,23 +779,32 @@
   }
 
   function vaiHome() {
+    inPercorso = false;
     if (aggiornamentoPronto) { location.reload(); return; }
+    const oggi = percorsoDiOggi();
+    const finito = oggi && percorsoFinito(oggi);
     render(`
-      ${barra('', { home: true })}
-      <div class="home-testata">
-        <div class="logo mascotte-dondola">${mascotte('normale', 130, accessoriSbloccati(livelloGlobale(P())), P().accessoriStagione)}</div>
-        <h1>Impara con Me</h1>
-      </div>
+      ${barra('Impara con Me', { home: true })}
+      <button class="carta-percorso ${finito ? 'finito' : ''}" id="vai-percorso">
+        <span class="mascotte-dondola">${mascotte(finito ? 'felice' : 'normale', 104, accessoriSbloccati(livelloGlobale(P())), P().accessoriStagione)}</span>
+        <span class="testo">
+          ${finito ? '✅ Percorso finito!' : oggi ? '☀️ Continua il percorso' : '☀️ Percorso di oggi'}
+          ${oggi && !finito ? `<span class="pallini">${pallini(oggi)}</span>` : ''}
+        </span>
+      </button>
       <div class="menu-moduli menu-materie">
         <button class="btn-modulo indaco" id="vai-matematica"><span class="emoji">🧮</span> Matematica</button>
         <button class="btn-modulo verde" id="vai-italiano"><span class="emoji">📚</span> Italiano</button>
         <button class="btn-modulo rosa" id="vai-inglese"><span class="emoji">🇬🇧</span> Inglese</button>
         <button class="btn-modulo arancio" id="vai-scienze"><span class="emoji">🔬</span> Scienze</button>
+        <button class="btn-modulo turchese" id="vai-autonomia"><span class="emoji">🏡</span> Autonomia</button>
       </div>
       ${dispositivo.audio && Voce.muta() ? `
       <p class="nota avviso-voce">🔇 La voce del telefono non risponde. Un adulto può controllarla da ⚙️ (tieni premuto) → «Prova voce e microfono».</p>` : ''}
     `);
 
+    document.getElementById('vai-percorso').addEventListener('click', () => vaiPercorso());
+    document.getElementById('vai-autonomia').addEventListener('click', () => { parla('Autonomia!'); vaiAutonomia(); });
     document.getElementById('vai-matematica').addEventListener('click', () => { parla('Matematica!'); vaiMatematica(); });
     document.getElementById('vai-italiano').addEventListener('click', () => { parla('Italiano!'); vaiItaliano(); });
     document.getElementById('vai-inglese').addEventListener('click', () => { parla('Inglese!'); vaiCategorie('inglese'); });
@@ -982,7 +999,7 @@
     render(`
       ${barra(`🧩 Lettera ${gruppo.lettera}`)}
       ${barraLivello()}
-      <p class="nota" style="text-align:center">Trascina la sillaba sulla parola giusta</p>
+      <p class="nota istruzione">Trascina la sillaba sulla parola giusta</p>
       <div class="sillaba-righe">${righe}</div>
       <div class="sillaba-vassoio">${tessere}</div>
     `);
@@ -1004,9 +1021,8 @@
       festeggiaMascotte();
       const salito = registra(attivita, parola.id, true);
       const finito = completate >= totale;
-      const dopoLode = salito
-        ? () => vaiLivelloSuperato(() => (finito ? vaiSillabeGruppi() : vaiSillabeGioco(gruppo)), livelloGlobale(P()))
-        : finito ? () => vaiSillabeGruppi() : null;
+      const dopoLode = salito || finito
+        ? seguito(salito, finito ? vaiSillabeGruppi : () => vaiSillabeGioco(gruppo), finito) : null;
       if (dopoLode) parlaEPoi(`${lode()} ${parola.completa}!`, { festa: true }, dopoLode);
       else parla(`${lode()} ${parola.completa}!`, { festa: true });
     }
@@ -1126,7 +1142,7 @@
   function vaiMatematica() {
     render(`
       ${barra('🧮 Matematica')}
-      <div class="menu-moduli" style="justify-content:center">
+      <div class="menu-moduli menu-materie">
         <button class="btn-modulo indaco" id="vai-numeri"><span class="emoji">🔢</span> Numeri</button>
         <button class="btn-modulo indaco" id="vai-forme"><span class="emoji">🔷</span> Forme e Figure</button>
         <button class="btn-modulo indaco" id="vai-problemi"><span class="emoji">➕</span> Problemi</button>
@@ -1145,7 +1161,7 @@
   function vaiItaliano() {
     render(`
       ${barra('📚 Italiano')}
-      <div class="menu-moduli" style="justify-content:center">
+      <div class="menu-moduli menu-materie">
         <button class="btn-modulo verde" id="vai-lettere"><span class="emoji">🔤</span> Lettere</button>
         <button class="btn-modulo verde" id="vai-sillabe"><span class="emoji">🧩</span> Sillabe</button>
         <button class="btn-modulo verde" id="vai-parole"><span class="emoji">🗣️</span> Parole</button>
@@ -1221,9 +1237,7 @@
           const salito = registra('forme', itemId, true);
           indice++;
           const finito = indice >= domande.length;
-          const dopoLode = salito
-            ? () => vaiLivelloSuperato(() => vaiForme(), livelloGlobale(P()))
-            : finito ? () => vaiForme() : () => disegna();
+          const dopoLode = seguito(salito, finito ? vaiForme : disegna);
           parlaEPoi(lode(), { festa: true }, dopoLode);
           return true;
         } else {
@@ -1274,9 +1288,7 @@
       if (numero === risultato) {
         festeggiaMascotte();
         const salito = registra('problemi', problema.id, true);
-        const dopoLode = salito
-          ? () => vaiLivelloSuperato(() => vaiProblemi(), livelloGlobale(P()))
-          : () => vaiProblemi();
+        const dopoLode = seguito(salito, () => vaiProblemi());
         parlaEPoi(lode(), { festa: true }, dopoLode);
         return true;
       } else {
@@ -1347,9 +1359,7 @@
           if (passiFatti === problema.b) {
             festeggiaMascotte();
             const salito = registra('linea', problema.id, true);
-            const dopoLode = salito
-              ? () => vaiLivelloSuperato(() => vaiLineaNumeri(), livelloGlobale(P()))
-              : () => vaiLineaNumeri();
+            const dopoLode = seguito(salito, () => vaiLineaNumeri());
             parlaEPoi(lode(), { festa: true }, dopoLode);
           }
         } else {
@@ -1382,7 +1392,7 @@
       <button class="btn-modulo arancio" data-tema="${t.id}"><span class="emoji">${t.emoji}</span> ${t.titolo}</button>`).join('');
     render(`
       ${barra('🔬 Scienze')}
-      <div class="menu-moduli" style="justify-content:center">
+      <div class="menu-moduli menu-materie">
         <button class="btn-modulo arancio" id="vai-indovinelli"><span class="emoji">🍽️</span> Dai da mangiare</button>
         ${temi}
       </div>
@@ -1444,9 +1454,7 @@
           zona.classList.add('completata');
           festeggiaMascotte();
           const salito = registra(attivita, ind.id, true);
-          parlaEPoi(`${lode()} ${maiuscolaIniziale(animale.con)} mangia ${cibo.con}!`, { festa: true }, salito
-            ? () => vaiLivelloSuperato(vaiIndovinelloCibo, livelloGlobale(P()))
-            : vaiIndovinelloCibo);
+          parlaEPoi(`${lode()} ${maiuscolaIniziale(animale.con)} mangia ${cibo.con}!`, { festa: true }, seguito(salito, vaiIndovinelloCibo));
           return;
         }
         errori++;
@@ -1468,7 +1476,8 @@
     const attivita = 'scienze-' + tema.id;
     const perGruppo = ANIMALI_PER_GIRO / tema.gruppi.length;
     const giro = mescola(tema.gruppi.flatMap(g =>
-      mescola(g.animali).slice(0, perGruppo).map(id => ({ id, gruppo: g }))));
+      mescola(g.animali).slice(0, perGruppo).map(id => ({ id, gruppo: g }))))
+      .slice(0, inPercorso ? 3 : ANIMALI_PER_GIRO);   // nel percorso una tappa breve
     let indice = 0;
 
     function mostra() {
@@ -1521,9 +1530,8 @@
           const salito = registra(attivita, id, true);
           indice++;
           const prossimo = indice < giro.length ? mostra : vaiScienze;
-          parlaEPoi(`${lode()} ${nome} ${giusto.fatto}!`, { festa: true }, salito
-            ? () => vaiLivelloSuperato(prossimo, livelloGlobale(P()))
-            : prossimo);
+          parlaEPoi(`${lode()} ${nome} ${giusto.fatto}!`, { festa: true },
+            seguito(salito, prossimo, indice >= giro.length));
           return;
         }
         errori++;
@@ -1539,6 +1547,496 @@
     }
 
     mostra();
+  }
+
+  /* ---------- AUTONOMIA: orologio, giorni, soldi, azioni in ordine ---------- */
+
+  function vaiAutonomia() {
+    const oggi = new Date().toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+    render(`
+      ${barra('🏡 Autonomia')}
+      <button class="oggi" id="btn-oggi">📅 Oggi è <b>${oggi}</b></button>
+      <div class="menu-moduli menu-materie">
+        <button class="btn-modulo turchese" id="vai-orologio"><span class="emoji">🕐</span> L'orologio</button>
+        <button class="btn-modulo turchese" id="vai-giorni"><span class="emoji">📅</span> I giorni</button>
+        <button class="btn-modulo turchese" id="vai-soldi"><span class="emoji">💶</span> I soldi</button>
+        <button class="btn-modulo turchese" id="vai-azioni"><span class="emoji">🪥</span> Prima e dopo</button>
+      </div>
+    `);
+    collegaCasa();
+    document.getElementById('btn-oggi').addEventListener('click', () => parla(`Oggi è ${oggi}`));
+    document.getElementById('vai-orologio').addEventListener('click', () => vaiOrologio());
+    document.getElementById('vai-giorni').addEventListener('click', () => vaiGiorni());
+    document.getElementById('vai-soldi').addEventListener('click', () => vaiSoldi());
+    document.getElementById('vai-azioni').addEventListener('click', () => vaiAzioni());
+  }
+
+  // con la difficoltà manuale si resta sui contenuti di base
+  const livelloContenuti = (attivita) => P().adattiva ? livelloAttivita(attivita) : 1;
+
+  /* Scelta fra poche carte, con la domanda detta a voce: la carta sbagliata
+     si spegne, la voce dice cos'era e ripete la domanda. */
+  function collegaScelte({ attivita, giusta, domanda, spiegaErrore, dopoErrore, lodeFinale, riparti }) {
+    parla(domanda);
+    document.getElementById('btn-domanda').addEventListener('click', () => parla(domanda));
+    let risolto = false;
+    app.querySelectorAll('.scelta').forEach(carta => {
+      carta.addEventListener('click', () => {
+        if (risolto) return;
+        if (carta.dataset.id === giusta) {
+          risolto = true;
+          carta.classList.add('giusta');
+          festeggiaMascotte();
+          parlaEPoi(`${lode()} ${lodeFinale}`, { festa: true }, seguito(registra(attivita, giusta, true), riparti));
+          return;
+        }
+        registra(attivita, giusta, false);
+        carta.classList.add('sbagliata');
+        carta.disabled = true;
+        if (dopoErrore) dopoErrore();
+        parlaEAggiungi(`${spiegaErrore(carta.dataset.id)} ${incoraggiamento()}`, () => parla(domanda));
+      });
+    });
+  }
+
+  /* --- l'orologio --- */
+
+  function svgOrologio(ore, minuti) {
+    const punto = (gradi, raggio) => {
+      const a = (gradi - 90) * Math.PI / 180;
+      return [100 + raggio * Math.cos(a), 100 + raggio * Math.sin(a)].map(n => n.toFixed(1));
+    };
+    let numeri = '';
+    for (let n = 1; n <= 12; n++) {
+      const [x, y] = punto(n * 30, 72);
+      numeri += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="22" font-weight="bold" fill="#3a3330">${n}</text>`;
+    }
+    const lancetta = (gradi, lunghezza, spessore, colore) => {
+      const [x, y] = punto(gradi, lunghezza);
+      return `<line x1="100" y1="100" x2="${x}" y2="${y}" stroke="${colore}" stroke-width="${spessore}" stroke-linecap="round"/>`;
+    };
+    return `
+      <svg class="orologio" viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="94" fill="#fff" stroke="#2fa8a3" stroke-width="8"/>
+        ${numeri}
+        ${lancetta(minuti * 6, 58, 6, '#4a90d9')}
+        ${lancetta((ore % 12) * 30 + minuti / 2, 38, 11, '#e0658f')}
+        <circle cx="100" cy="100" r="8" fill="#3a3330"/>
+      </svg>`;
+  }
+
+  // "l'una", "le 3 e mezza"...
+  function diciOra(id) {
+    const [ore, minuti] = id.split(':').map(Number);
+    return (ore === 1 ? "l'una" : `le ${ore}`) + { 0: '', 15: ' e un quarto', 30: ' e mezza', 45: ' e tre quarti' }[minuti];
+  }
+
+  function vaiOrologio() {
+    const attivita = 'orologio';
+    const minuti = { 1: [0], 2: [0, 30], 3: [0, 15, 30, 45] }[livelloContenuti(attivita)];
+    const pool = minuti.flatMap(m => Array.from({ length: 12 }, (_, i) => ({ id: `${i + 1}:${m}` })));
+    const bersaglio = scegliBersaglio(pool, attivita);
+    const [ora] = bersaglio.id.split(':');
+    // un distrattore con la stessa ora e minuti diversi, se il livello li prevede
+    const stessaOra = mescola(pool.filter(x => x.id !== bersaglio.id && x.id.split(':')[0] === ora)).slice(0, 1);
+    const altri = mescola(pool.filter(x => x.id.split(':')[0] !== ora));
+    const scelte = mescola([bersaglio, ...[...stessaOra, ...altri].slice(0, numScelteEffettive(attivita) - 1)]);
+
+    render(`
+      ${barra("🕐 L'orologio")}
+      ${barraLivello()}
+      <div class="scienze-domanda">
+        <div class="problema-testo">Trova ${diciOra(bersaglio.id)}</div>
+        <button class="btn-tondo btn-audio" id="btn-domanda" aria-label="Ascolta">🔊</button>
+      </div>
+      <div class="gioco-scelte ${scelte.length >= 3 ? 'tre' : ''}">
+        ${scelte.map(s => `<button class="scelta" data-id="${s.id}" aria-label="Orologio">${svgOrologio(...s.id.split(':').map(Number))}</button>`).join('')}
+      </div>
+      <p class="nota legenda-orologio"><b class="ore">Corta</b>: le ore · <b class="minuti">lunga</b>: i minuti</p>
+    `);
+    collegaCasa();
+    collegaScelte({
+      attivita, giusta: bersaglio.id, riparti: vaiOrologio,
+      domanda: `Trova l'orologio che segna ${diciOra(bersaglio.id)}.`,
+      spiegaErrore: (id) => `Questo segna ${diciOra(id)}.`,
+      lodeFinale: `${maiuscolaIniziale(diciOra(bersaglio.id))}!`,
+    });
+  }
+
+  /* --- i giorni della settimana --- */
+
+  function vaiGiorni() {
+    const attivita = 'giorni';
+    const giorni = DATA.autonomia.giorni;
+    const bersaglio = scegliBersaglio(giorni.map(g => ({ id: g })), attivita).id;
+    const i = giorni.indexOf(bersaglio);
+    const accanto = (passo) => giorni[(i + passo + 7) % 7];
+    const livello = livelloContenuti(attivita);
+    const tipo = casuale(['dopo', 'dopo prima', 'dopo prima domani ieri'][livello - 1].split(' '));
+    const avanti = tipo === 'dopo' || tipo === 'domani';
+    const noto = accanto(avanti ? -1 : 1);
+    const domanda = {
+      dopo: `Che giorno viene dopo ${noto}?`,
+      prima: `Che giorno viene prima di ${noto}?`,
+      domani: `Oggi è ${noto}. Che giorno sarà domani?`,
+      ieri: `Oggi è ${noto}. Che giorno era ieri?`,
+    }[tipo];
+    const scelte = mescola([bersaglio, ...mescola(giorni.filter(g => g !== bersaglio && g !== noto)).slice(0, numScelteEffettive(attivita) - 1)]);
+    const vagoni = avanti ? [noto, '?'] : ['?', noto];
+
+    render(`
+      ${barra('📅 I giorni')}
+      ${barraLivello()}
+      <div class="scienze-domanda">
+        <div class="problema-testo">${domanda}</div>
+        <button class="btn-tondo btn-audio" id="btn-domanda" aria-label="Ascolta">🔊</button>
+      </div>
+      <div class="vagoni">${vagoni.map(v => `<span class="vagone ${v === '?' ? 'buco' : ''}">${v === '?' ? '?' : mostraTesto(v)}</span>`).join('<span>➡️</span>')}</div>
+      <div class="settimana" id="settimana" hidden>${giorni.map(g => `<span class="${g === noto ? 'noto' : ''}">${mostraTesto(g)}</span>`).join('')}</div>
+      <div class="gioco-scelte scelte-giorni ${scelte.length >= 3 ? 'tre' : ''}">
+        ${scelte.map(g => `<button class="scelta" data-id="${g}">${mostraTesto(g)}</button>`).join('')}
+      </div>
+    `);
+    collegaCasa();
+    collegaScelte({
+      attivita, giusta: bersaglio, domanda, riparti: vaiGiorni,
+      spiegaErrore: (g) => `Questo è ${g}. Guarda la settimana.`,
+      dopoErrore: () => { document.getElementById('settimana').hidden = false; },
+      lodeFinale: { dopo: `Dopo ${noto} viene ${bersaglio}!`, prima: `Prima di ${noto} viene ${bersaglio}!`,
+        domani: `Domani sarà ${bersaglio}!`, ieri: `Ieri era ${bersaglio}!` }[tipo],
+    });
+  }
+
+  /* --- i soldi: si compone il prezzo esatto toccando le monete --- */
+
+  const diciEuro = (n) => n === 1 ? 'un euro' : `${n} euro`;
+  const taglioHtml = (v, attributi) =>
+    `<button class="soldo ${v >= 5 ? 'banconota' : 'moneta'} soldo-${v}" ${attributi} aria-label="${diciEuro(v)}">${v}<small>€</small></button>`;
+
+  function vaiSoldi() {
+    const attivita = 'soldi';
+    const { min, max, tagli } = [
+      { min: 1, max: 5, tagli: [1] },
+      { min: 3, max: 9, tagli: [1, 2] },
+      { min: 6, max: 20, tagli: [1, 2, 5, 10] },
+    ][livelloContenuti(attivita) - 1];
+    const cosa = scegliBersaglio(DATA.autonomia.soldi.filter(s => s.prezzo >= min && s.prezzo <= max), attivita);
+    const domanda = `${maiuscolaIniziale(cosa.con)} costa ${diciEuro(cosa.prezzo)}. Tocca i soldi per pagare.`;
+
+    render(`
+      ${barra('💶 I soldi')}
+      ${barraLivello()}
+      <div class="scienze-domanda">
+        <div class="soldi-oggetto">${cosa.emoji}</div>
+        <div class="problema-testo">${maiuscolaIniziale(cosa.con)}<br>costa <span class="prezzo">${cosa.prezzo} €</span></div>
+        <button class="btn-tondo btn-audio" id="btn-domanda" aria-label="Ascolta">🔊</button>
+      </div>
+      <div class="cassa" id="cassa"></div>
+      <div class="cassa-totale">Hai messo: <b id="totale-soldi">0 €</b></div>
+      <div class="portafoglio">${tagli.map(t => taglioHtml(t, `data-taglio="${t}"`)).join('')}</div>
+      <button class="btn-grande" id="btn-paga">✅ Pago!</button>
+    `);
+    collegaCasa();
+    parla(domanda);
+    document.getElementById('btn-domanda').addEventListener('click', () => parla(domanda));
+
+    const cassa = document.getElementById('cassa');
+    let messi = [];
+    let risolto = false;
+    const totale = () => messi.reduce((s, v) => s + v, 0);
+    const disegna = () => {
+      cassa.innerHTML = messi.map((v, i) => taglioHtml(v, `data-messo="${i}"`)).join('')
+        || '<span class="nota">Metti qui i soldi</span>';
+      document.getElementById('totale-soldi').textContent = `${totale()} €`;
+    };
+    const cambia = (nuovi) => {
+      if (risolto) return;
+      messi = nuovi;
+      disegna();
+      parla(messi.length ? diciEuro(totale()) : 'zero euro');
+    };
+    disegna();
+
+    app.querySelectorAll('[data-taglio]').forEach(b => b.addEventListener('click', () => {
+      if (messi.length < 15) cambia([...messi, Number(b.dataset.taglio)]);
+    }));
+    // toccando un soldo già messo lo si riprende
+    cassa.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-messo]');
+      if (b) cambia(messi.filter((_, i) => i !== Number(b.dataset.messo)));
+    });
+    document.getElementById('btn-paga').addEventListener('click', () => {
+      if (risolto) return;
+      if (!messi.length) { parla(domanda); return; }
+      if (totale() === cosa.prezzo) {
+        risolto = true;
+        cassa.classList.add('completata');
+        festeggiaMascotte();
+        parlaEPoi(`${lode()} Hai pagato ${diciEuro(cosa.prezzo)}!`, { festa: true }, seguito(registra(attivita, cosa.id, true), vaiSoldi));
+        return;
+      }
+      registra(attivita, cosa.id, false);
+      scuoti(cassa);
+      parla(totale() < cosa.prezzo
+        ? `Hai messo ${diciEuro(totale())}. Non bastano, aggiungi!`
+        : `Hai messo ${diciEuro(totale())}. Sono troppi, tocca un soldo per toglierlo.`);
+    });
+  }
+
+  /* --- prima e dopo: le azioni nell'ordine giusto --- */
+
+  function vaiAzioni() {
+    const attivita = 'azioni';
+    const quante = livelloContenuti(attivita) >= 2 ? 4 : 3;
+    const pool = DATA.autonomia.azioni;
+    const storia = scegliBersaglio(pool.filter(s => s.passi.length >= quante), attivita);
+    const passi = storia.passi.slice(0, quante);
+
+    render(`
+      ${barra('🪥 Prima e dopo')}
+      ${barraLivello()}
+      <div class="scienze-domanda">
+        <div class="problema-testo">${storia.titolo}</div>
+        <button class="btn-tondo btn-audio" id="btn-domanda" aria-label="Ascolta">🔊</button>
+      </div>
+      <div class="passi">${passi.map((_, i) => `<div class="passo" id="passo-${i}">${i + 1}</div>`).join('')}</div>
+      <div class="azioni">${mescola(passi.map((p, i) => `
+        <button class="azione" data-passo="${i}"><span class="figura">${p.emoji}</span>${mostraTesto(p.testo)}</button>`)).join('')}</div>
+    `);
+    collegaCasa();
+
+    let fatti = 0;
+    let errori = 0;
+    const domanda = () => fatti === 0 ? `${storia.titolo}. Cosa faccio per prima cosa?` : 'E poi cosa faccio?';
+    parla(domanda());
+    document.getElementById('btn-domanda').addEventListener('click', () => parla(domanda()));
+
+    app.querySelectorAll('.azione').forEach(carta => carta.addEventListener('click', () => {
+      if (fatti >= passi.length) return;
+      const n = Number(carta.dataset.passo);
+      if (n !== fatti) {
+        errori++;
+        registra(attivita, storia.id, false);
+        scuoti(carta);
+        if (errori >= 2) app.querySelector(`.azione[data-passo="${fatti}"]`).classList.add('aiuto');
+        parlaEAggiungi(`${passi[n].testo}. Non ancora!`, () => parla(domanda()));
+        return;
+      }
+      errori = 0;
+      const casella = document.getElementById(`passo-${n}`);
+      casella.textContent = passi[n].emoji;
+      casella.classList.add('pieno');
+      carta.classList.remove('aiuto');
+      carta.classList.add('usata');
+      carta.disabled = true;
+      fatti++;
+      if (fatti < passi.length) {
+        parlaEAggiungi(`${passi[n].testo}.`, () => parla(domanda()));
+        return;
+      }
+      festeggiaMascotte();
+      parlaEPoi(`${passi[n].testo}. ${lode()}`, { festa: true }, seguito(registra(attivita, storia.id, true), vaiAzioni));
+    }));
+  }
+
+  /* ---------- IL PERCORSO DI OGGI ----------
+     Sei esercizi brevi presi da materie diverse, con un inizio e una fine
+     chiari. Si sceglie di più dove il bambino fatica, ma si comincia e si
+     finisce con qualcosa che gli riesce. Uscendo a metà si riprende da lì
+     (fino a mezzanotte). */
+
+  const TAPPE_PERCORSO = 6;
+  const parolaACaso = () => vaiGioco('parole', casuale(DATA.parole.categorie).items, vaiHome);
+  const tema = (id) => () => vaiDividiAnimali(DATA.scienze.temi.find(t => t.id === id));
+
+  // giri = quante risposte servono per chiudere la tappa
+  const ATTIVITA_PERCORSO = [
+    { id: 'trova-numeri',      materia: 'matematica', emoji: '🔢', titolo: 'Trova il numero', giri: 2, avvia: () => vaiGioco('numeri', DATA.numeri.items, vaiHome) },
+    { id: 'forme',             materia: 'matematica', emoji: '🔷', titolo: 'Conta le forme',  giri: 2, avvia: () => vaiForme() },
+    { id: 'problemi',          materia: 'matematica', emoji: '➕', titolo: 'Un problema',     giri: 1, avvia: () => vaiProblemi() },
+    { id: 'linea',             materia: 'matematica', emoji: '👣', titolo: 'La linea dei numeri', giri: 1, avvia: () => vaiLineaNumeri() },
+    { id: 'scrivi-numeri',     materia: 'matematica', emoji: '✍️', titolo: 'Scrivi il numero', giri: 1, avvia: () => vaiDettato('numeri') },
+    { id: 'trova-lettere',     materia: 'italiano',   emoji: '🔤', titolo: 'Trova la lettera', giri: 2, avvia: () => vaiGioco('lettere', DATA.lettere.items, vaiHome) },
+    { id: 'sillabe',           materia: 'italiano',   emoji: '🧩', titolo: 'Le sillabe',      giri: 1, avvia: () => vaiSillabeGioco(casuale(DATA.sillabe.gruppi)) },
+    { id: 'trova-parole',      materia: 'italiano',   emoji: '🗣️', titolo: 'Trova la parola', giri: 2, avvia: parolaACaso },
+    { id: 'completa',          materia: 'italiano',   emoji: '🔠', titolo: 'Completa la parola', giri: 2, avvia: () => vaiGiocoParola() },
+    { id: 'scrivi-lettere',    materia: 'italiano',   emoji: '✏️', titolo: 'Scrivi la lettera', giri: 1, avvia: () => vaiDettato('lettere') },
+    { id: 'trova-inglese',     materia: 'inglese',    emoji: '🇬🇧', titolo: 'Le parole inglesi', giri: 2, avvia: () => vaiGioco('inglese', casuale(DATA.inglese.categorie).items, vaiHome) },
+    { id: 'scienze-cibo',      materia: 'scienze',    emoji: '🍽️', titolo: 'Dai da mangiare', giri: 1, avvia: () => vaiIndovinelloCibo() },
+    { id: 'scienze-dieta',     materia: 'scienze',    emoji: '🥩', titolo: 'Cosa mangiano',   giri: 1, avvia: tema('dieta') },
+    { id: 'scienze-nascita',   materia: 'scienze',    emoji: '🥚', titolo: 'Come nascono',    giri: 1, avvia: tema('nascita') },
+    { id: 'scienze-scheletro', materia: 'scienze',    emoji: '🦴', titolo: 'La spina dorsale', giri: 1, avvia: tema('scheletro') },
+    { id: 'orologio',          materia: 'autonomia',  emoji: '🕐', titolo: "L'orologio",      giri: 2, avvia: () => vaiOrologio() },
+    { id: 'giorni',            materia: 'autonomia',  emoji: '📅', titolo: 'I giorni',        giri: 2, avvia: () => vaiGiorni() },
+    { id: 'soldi',             materia: 'autonomia',  emoji: '💶', titolo: 'I soldi',         giri: 1, avvia: () => vaiSoldi() },
+    { id: 'azioni',            materia: 'autonomia',  emoji: '🪥', titolo: 'Prima e dopo',    giri: 1, avvia: () => vaiAzioni() },
+  ];
+  const attivitaPercorso = (id) => ATTIVITA_PERCORSO.find(a => a.id === id);
+
+  const MATERIE = [
+    { id: 'matematica', testo: '🧮 Matematica' }, { id: 'italiano', testo: '📚 Italiano' },
+    { id: 'inglese', testo: '🇬🇧 Inglese' }, { id: 'scienze', testo: '🔬 Scienze' },
+    { id: 'autonomia', testo: '🏡 Autonomia' },
+  ];
+  const materiePercorso = () => P().percorsoMaterie || MATERIE.map(m => m.id);
+
+  function dataDiOggi(giorniFa = 0) {
+    const d = new Date();
+    d.setDate(d.getDate() - giorniFa);
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+  }
+
+  // quanto riesce un'attività: 0,5 se mai provata (come padronanza())
+  function riuscita(id) {
+    let giusti = 0, sbagliati = 0;
+    for (const [k, s] of Object.entries(P().statistiche)) {
+      if (k === id || (id === 'sillabe' && k.startsWith('sillabe-'))) { giusti += s.giusti; sbagliati += s.sbagliati; }
+    }
+    return (giusti + 1) / (giusti + sbagliati + 2);
+  }
+
+  function componiPercorso() {
+    const materie = materiePercorso();
+    const libere = ATTIVITA_PERCORSO.filter(a => materie.includes(a.materia));
+    const scelte = [];
+    // pesata sulle difficoltà, come scegliBersaglio
+    const pesca = (candidate) => {
+      const pesi = candidate.map(a => 1 - riuscita(a.id) + 0.15);
+      let soglia = Math.random() * pesi.reduce((s, w) => s + w, 0);
+      const i = pesi.findIndex(w => (soglia -= w) <= 0);
+      const a = candidate[i < 0 ? candidate.length - 1 : i];
+      libere.splice(libere.indexOf(a), 1);
+      scelte.push(a);
+    };
+    mescola(materie).forEach(m => pesca(libere.filter(a => a.materia === m)));
+    while (scelte.length < TAPPE_PERCORSO && libere.length) pesca([...libere]);
+
+    // la più facile all'inizio, la seconda più facile alla fine
+    const ordinate = scelte.sort((a, b) => riuscita(b.id) - riuscita(a.id));
+    if (ordinate.length > 2) ordinate.push(ordinate.splice(1, 1)[0]);
+    return { data: dataDiOggi(), tappe: ordinate.map(a => a.id), indice: 0, giri: 0 };
+  }
+
+  let inPercorso = false;   // vero solo mentre si gioca dentro il percorso
+
+  // il percorso di oggi (iniziato o finito), o null
+  function percorsoDiOggi() {
+    const p = P().percorso;
+    return p && p.data === dataDiOggi() && Array.isArray(p.tappe) && p.tappe.every(attivitaPercorso) ? p : null;
+  }
+  const percorsoFinito = (p) => p.indice >= p.tappe.length;
+
+  // conta un giro riuscito; true se la tappa è conclusa
+  function segnaGiroPercorso() {
+    const p = P().percorso;
+    p.giri++;
+    const conclusa = p.giri >= attivitaPercorso(p.tappe[p.indice]).giri;
+    if (conclusa) {
+      p.indice++;
+      p.giri = 0;
+      if (percorsoFinito(p)) {
+        const fatti = P().percorsiFatti || (P().percorsiFatti = []);
+        if (!fatti.includes(p.data)) fatti.push(p.data);
+      }
+    }
+    salvaProfili();
+    return conclusa;
+  }
+
+  /* Cosa viene dopo una risposta giusta: il giro successivo dello stesso
+     gioco, oppure — dentro il percorso — la tappa seguente. Se Gino è
+     salito di livello, prima si festeggia. Va chiamata UNA volta per
+     risposta. giroFinito=false: il gioco è a metà (es. altri animali). */
+  function seguito(salito, riparti, giroFinito = true) {
+    const avanti = inPercorso && giroFinito && segnaGiroPercorso() ? vaiPercorso : riparti;
+    return salito ? () => vaiLivelloSuperato(avanti, livelloGlobale(P())) : avanti;
+  }
+
+  const pallini = (p) => p.tappe.map((_, i) =>
+    `<i class="${i < p.indice ? 'fatta' : i === p.indice ? 'ora' : ''}"></i>`).join('');
+
+  function vaiPercorso() {
+    inPercorso = false;
+    let p = percorsoDiOggi();
+    if (!p) { p = P().percorso = componiPercorso(); salvaProfili(); }
+    if (percorsoFinito(p)) { vaiPercorsoFinito(); return; }
+
+    const ora = attivitaPercorso(p.tappe[p.indice]);
+    const ultima = p.indice === p.tappe.length - 1;
+    render(`
+      ${barra('☀️ Percorso di oggi')}
+      <div class="tappe">${p.tappe.map((id, i) => `
+        <div class="tappa ${i < p.indice ? 'fatta' : i === p.indice ? 'ora' : ''}">
+          <span class="figura">${attivitaPercorso(id).emoji}</span>
+          <span class="segno">${i < p.indice ? '✅' : i + 1}</span>
+        </div>`).join('')}</div>
+      <div class="tappa-ora">
+        <div class="figura">${ora.emoji}</div>
+        <div class="problema-testo">${ora.titolo}</div>
+      </div>
+      <button class="btn-grande" id="btn-tappa">▶️ Via!</button>
+    `);
+    collegaCasa();
+    parla(`${p.indice === 0 ? 'Ecco il percorso di oggi. Cominciamo!' : ultima ? "Adesso l'ultimo!" : 'Fatto! Adesso:'} ${ora.titolo}.`);
+    document.getElementById('btn-tappa').addEventListener('click', () => {
+      inPercorso = true;
+      ora.avvia();
+    });
+  }
+
+  function vaiPercorsoFinito() {
+    const bravissimo = P().genere === 'f' ? 'Bravissima' : 'Bravissimo';
+    const conNome = P().nome ? `${bravissimo} ${P().nome}` : bravissimo;
+    render(`
+      ${barra('☀️ Percorso di oggi')}
+      <div class="festa">
+        <div class="coriandoli-festa">${coriandoliFesta()}</div>
+        <div class="mascotte-balla">${mascotte('felice', 170, accessoriSbloccati(livelloGlobale(P())), P().accessoriStagione)}</div>
+        <h2>Hai finito!</h2>
+        <div style="font-size:26px">${testoSicuro(conNome)}!</div>
+        <button class="btn-grande" id="btn-fine">🏠 Fine</button>
+        <button class="btn-grande secondario" id="btn-altro">🔁 Ancora uno</button>
+      </div>
+    `);
+    collegaCasa();
+    parla(`Hai finito il percorso di oggi! ${conNome}!`, { festa: true });
+    document.getElementById('btn-fine').addEventListener('click', () => { Voce.zittisci(); vaiHome(); });
+    document.getElementById('btn-altro').addEventListener('click', () => {
+      P().percorso = componiPercorso();
+      salvaProfili();
+      vaiPercorso();
+    });
+  }
+
+  /* ---------- COPIA DI SICUREZZA (area genitori e primo avvio) ---------- */
+
+  // il file scelto va nell'elemento `zona`: riepilogo, poi conferma
+  function collegaRipristino(btn, zona, alTermine) {
+    const campo = document.createElement('input');
+    campo.type = 'file';
+    campo.accept = '.txt,.json,text/plain,application/json';
+    btn.addEventListener('click', () => { campo.value = ''; campo.click(); });
+    campo.addEventListener('change', async () => {
+      const file = campo.files[0];
+      if (!file) return;
+      const g = generazione;
+      let copia = null;
+      try { if (file.size < 5e6) copia = Copia.leggi(await file.text()); } catch {}
+      if (g !== generazione) return;
+      if (!copia) { zona.textContent = '❌ Questo file non è una copia di Impara con Me. Il suo nome comincia con «impara-con-me».'; return; }
+      const quando = copia.data ? ` del ${copia.data.toLocaleDateString('it-IT')}` : '';
+      zona.innerHTML = `
+        <p class="nota">Copia${quando}: ${copia.profili.map(p => `<b>${testoSicuro(p.nome || 'Senza nome')}</b> (livello ${livelloGlobale(p)})`).join(', ')}.
+          Se un bambino è già più avanti su questo telefono, resta com'è.</p>
+        <div class="valori"><button class="btn-valore attivo" id="btn-conferma-ripristino">✅ Ripristina</button></div>`;
+      document.getElementById('btn-conferma-ripristino').addEventListener('click', () => {
+        const unione = Copia.unisci(profili, copia.profili);
+        profili = unione.profili.map(completaProfilo);
+        if (!profiloAttivo()) attivoId = profili[0].id;
+        salvaProfili();
+        alTermine(unione.esito.map(e => `${e.nome || 'Senza nome'}: ${e.cosa}`).join(' · '));
+      });
+    });
   }
 
   /* ---------- DETTAGLIO: una cosa sola, grande, con audio ---------- */
@@ -1665,9 +2163,7 @@
           const salito = registra('trova-' + idModulo, bersaglio.id, true);
           carta.classList.add('giusta');
           festeggiaMascotte();
-          const dopoLode = salito
-            ? () => vaiLivelloSuperato(() => vaiGioco(idModulo, pool, indietro), livelloGlobale(P()))
-            : () => vaiGioco(idModulo, pool, indietro);
+          const dopoLode = seguito(salito, () => vaiGioco(idModulo, pool, indietro));
           parlaEPoi(lode(), { festa: true }, dopoLode);
           return;
         }
@@ -2003,7 +2499,7 @@
         <h2>Livello ${livello}!</h2>
         <div style="font-size:26px">${testoSicuro(conNome)}!</div>
         ${nuovoAccessorio ? `<div class="sbloccato">🎁 Hai sbloccato: ${nuovoAccessorio.etichetta}!</div>` : ''}
-        <button class="btn-grande" id="btn-ancora">🎮 Gioca ancora</button>
+        <button class="btn-grande" id="btn-ancora">${inPercorso ? '➡️ Avanti' : '🎮 Gioca ancora'}</button>
         <button class="btn-grande secondario" id="btn-fine">🏠 Basta così</button>
       </div>
     `);
@@ -2096,9 +2592,7 @@
           tessera.classList.add('riempita');
           festeggiaMascotte();
           const salito = registra('completa', letteraGiusta, true);
-          const dopoLode = salito
-            ? () => vaiLivelloSuperato(() => vaiGiocoParola(), livelloGlobale(P()))
-            : () => vaiGiocoParola();
+          const dopoLode = seguito(salito, () => vaiGiocoParola());
           parlaEPoi(`${lode()} ${parola.say}!`, { festa: true }, dopoLode);
         } else {
           registra('completa', letteraGiusta, false);
@@ -2346,9 +2840,7 @@
         risolto = true;
         festeggiaMascotte();
         const salito = registra('scrivi-' + idModulo, item.id, true);
-        const dopoLode = salito
-          ? () => vaiLivelloSuperato(() => vaiDettato(idModulo), livelloGlobale(P()))
-          : () => vaiDettato(idModulo);
+        const dopoLode = seguito(salito, () => vaiDettato(idModulo));
         parlaEPoi(`${lode()} ${parlato}!`, { festa: true }, dopoLode);
         return;
       }
@@ -2370,7 +2862,7 @@
 
   /* ---------- AREA GENITORI ---------- */
 
-  function vaiGenitori() {
+  function vaiGenitori(avviso = '') {
     const opzione = (titolo, nome, valori, nota = '') => `
       <div class="opzione">
         <div class="etichetta">${titolo}</div>
@@ -2411,6 +2903,25 @@
         </div>
 
         ${bloccoProgressi()}
+
+        <div class="opzione">
+          <div class="etichetta">☀️ Percorso di oggi</div>
+          <p class="nota">Sei esercizi brevi al giorno, scelti soprattutto dove c'è più bisogno. Scegli da quali materie prenderli.</p>
+          <div class="valori">${MATERIE.map(m => `
+            <button class="btn-valore ${materiePercorso().includes(m.id) ? 'attivo' : ''}" data-materia="${m.id}">${m.testo}</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="opzione">
+          <div class="etichetta">💾 Copia di sicurezza</div>
+          <p class="nota">I progressi sono solo su questo telefono. Salva una copia (nomi e progressi di tutti i bambini) in un posto sicuro, o per passare a un altro telefono.
+            ${dispositivo.ultimaCopia ? `Ultima copia: ${testoSicuro(dispositivo.ultimaCopia)}.` : ''}</p>
+          <div class="valori">
+            <button class="btn-valore" id="btn-salva-copia">💾 Salva una copia</button>
+            <button class="btn-valore" id="btn-ripristina">📂 Ripristina</button>
+          </div>
+          <div id="zona-ripristino" class="nota">${testoSicuro(avviso)}</div>
+        </div>
 
         ${opzione('Difficoltà adattiva (si regola da sola)', 'adattiva', [
           { testo: '✨ Attiva', valore: 'true', attivo: P().adattiva },
@@ -2473,6 +2984,32 @@
       });
     });
 
+    app.querySelectorAll('[data-materia]').forEach(btn => btn.addEventListener('click', () => {
+      const attive = materiePercorso();
+      const m = btn.dataset.materia;
+      const nuove = attive.includes(m) ? attive.filter(x => x !== m) : [...attive, m];
+      if (!nuove.length) return;   // almeno una materia
+      P().percorsoMaterie = nuove;
+      // un percorso non ancora cominciato si ricompone con la nuova scelta
+      const oggi = percorsoDiOggi();
+      if (oggi && !oggi.indice && !oggi.giri) P().percorso = null;
+      salvaProfili();
+      btn.classList.toggle('attivo');
+    }));
+
+    const zona = document.getElementById('zona-ripristino');
+    document.getElementById('btn-salva-copia').addEventListener('click', async () => {
+      const g = generazione;
+      const esito = await Copia.salva(Copia.crea(profili));
+      if (esito !== 'annullata') {
+        dispositivo.ultimaCopia = new Date().toLocaleDateString('it-IT');
+        salvaDispositivo();
+      }
+      if (g !== generazione) return;
+      zona.textContent = { condivisa: '✅ Copia creata.', scaricata: '✅ Copia scaricata: la trovi tra i file scaricati.', annullata: 'Copia non salvata.' }[esito];
+    });
+    collegaRipristino(document.getElementById('btn-ripristina'), zona, (riepilogo) => vaiGenitori(`✅ Fatto. ${riepilogo}`));
+
     // scegli quale bambino gioca
     app.querySelectorAll('[data-scegli]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2517,14 +3054,27 @@
     'scienze-dieta': '🥩 Cosa mangiano',
     'scienze-nascita': '🥚 Come nascono',
     'scienze-scheletro': '🦴 Vertebrati e invertebrati',
+    'orologio': "🕐 L'orologio",
+    'giorni': '📅 I giorni',
+    'soldi': '💶 I soldi',
+    'azioni': '🪥 Prima e dopo',
   };
 
   function bloccoProgressi() {
     const stat = P().statistiche;
     const nome = testoSicuro(P().nome || 'questo bambino');
+    const percorsiSettimana = P().percorsiFatti.filter(d => d > dataDiOggi(7)).length;
     const rigaLivelloGino = `<div class="riga-stat">
       <span class="nome-stat">🦊 Livello di Gino</span>
       <span class="val-stat">${livelloGlobale(P())}</span>
+    </div>
+    <div class="riga-stat">
+      <span class="nome-stat">☀️ Percorsi finiti (7 giorni)</span>
+      <span class="val-stat">${percorsiSettimana}</span>
+    </div>
+    <div class="riga-stat">
+      <span class="nome-stat">☀️ Percorsi finiti in tutto</span>
+      <span class="val-stat">${P().percorsiFatti.length}</span>
     </div>`;
     const chiavi = Object.keys(ETICHETTE_ATTIVITA).filter(k => stat[k]);
     if (!chiavi.length) {

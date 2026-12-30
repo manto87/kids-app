@@ -46,7 +46,7 @@ Gli script `scratchpad/...` citati sotto non esistono più.
    Area genitori: `.lista-profili` (`[data-scegli]` per attivare, `[data-modifica]`
    per modificare), `#btn-nuovo-bambino` crea un profilo. Le statistiche e la
    difficoltà (numScelte/maiuscole) sono PER BAMBINO; velocità/voce/suoni del dispositivo.
-0b. NAVIGAZIONE PER MATERIA: la home ha 4 pulsanti soli — `#vai-scienze` (vedi punto 19), `#vai-matematica`
+0b. NAVIGAZIONE PER MATERIA: la home ha la carta `#vai-percorso` (punto 21) e 5 materie — `#vai-scienze` (punto 19), `#vai-autonomia` (punto 20), `#vai-matematica`
    (🧮, → `vaiMatematica()`: Numeri, Forme e Figure, Problemi, La Linea dei
    Numeri, Scrivi i Numeri), `#vai-italiano` (📚, → `vaiItaliano()`: Lettere,
    Sillabe, Parole, Scrivi le Lettere), `#vai-inglese` (🇬🇧, resta un modulo
@@ -307,6 +307,19 @@ Gli script `scratchpad/...` citati sotto non esistono più.
     `rendiTrascinabile()` è condivisa con Sillabe: toccandola, riprovare
     entrambe. Gli animali vanno nei gruppi solo se il caso è netto (es. lo
     squalo non compare in "Come nascono").
+20. Autonomia (`DATA.autonomia`, `vaiAutonomia()`): `#vai-orologio`, `#vai-giorni`,
+    `#vai-soldi`, `#vai-azioni`. Il livello adattivo dell'attività sceglie i
+    contenuti (`livelloContenuti()`; con difficoltà manuale sempre 1). Nelle
+    `azioni` l'ordine dei passi deve essere obbligato, non un'abitudine.
+21. Percorso di oggi (`vaiPercorso()`, stato in `profilo.percorso` = `{data, tappe,
+    indice, giri}`, giorni completati in `profilo.percorsiFatti`). Ogni gioco
+    chiude una risposta giusta con `seguito(salito, riparti, giroFinito)`: è lì
+    che si passa alla tappa dopo. Un gioco nuovo deve usarla e va aggiunto a
+    `ATTIVITA_PERCORSO`, `ETICHETTE_ATTIVITA` e `risolvi()` in `test/verifica.js`.
+    I giochi "scrivi" hanno una prova a parte (si traccia una I).
+22. Copia di sicurezza (`js/copia.js`): il file può contenere di tutto, quindi un
+    campo nuovo del profilo va aggiunto anche a `pulisciProfilo()`, altrimenti
+    il ripristino lo perde.
 
 ## Attenzioni
 

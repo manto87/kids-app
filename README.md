@@ -27,6 +27,11 @@ La home è divisa per **materia**, un solo livello di menu in più rispetto a pr
 - **🇬🇧 Inglese** — prime parole semplici in inglese, per ora la categoria Famiglia (Mum, Dad, Grandma, Grandpa, Brother, Sister, Baby), pronunciate con voce e accento inglese. Se il genitore accende il microfono (area genitori) compare anche "🎤 Ripeti la parola", in due modi:
   - **🎙️ Riascolta** — il bambino ripete la parola e riascolta la propria voce. Funziona su ogni telefono con un microfono, anche su iPhone con l'app sulla schermata Home e senza connessione; la registrazione resta in memoria e sparisce cambiando schermata.
   - **🎤 Riconosci** — il telefono controlla la parola, in modo tollerante. Usa un servizio di Google o Apple. Non è proposto su iPhone con l'app sulla schermata Home, dove Safari non risponde; se altrove si guasta, l'app passa da sola a «Riascolta».
+- **🏡 Autonomia** — le cose di ogni giorno (in cima al menu c'è la data di oggi, che si può ascoltare):
+  - **🕐 L'orologio** — si trova l'orologio che segna l'ora detta dalla voce. Prima solo ore intere, poi le mezze, poi i quarti.
+  - **📅 I giorni** — che giorno viene dopo, prima, domani, ieri. Dopo un errore compare tutta la settimana.
+  - **💶 I soldi** — si paga il prezzo esatto toccando monete (poi anche banconote); un soldo di troppo si toglie toccandolo.
+  - **🪥 Prima e dopo** — si toccano nell'ordine giusto le azioni di ogni giorno (lavarsi le mani, fare la spesa...), tre o quattro passi.
 - **🔬 Scienze** — gli animali, con indovinelli da risolvere **trascinando**:
   - **🍽️ Dai da mangiare** — un animale si presenta ("Faccio muu e ti do il latte. Cosa mangio?") e si porta il cibo giusto nel suo piatto.
   - **🥩 Cosa mangiano** — si divide ogni animale tra erbivori, carnivori e onnivori.
@@ -37,7 +42,8 @@ La home è divisa per **materia**, un solo livello di menu in più rispetto a pr
 
 Nessuna penalità sulla risposta sbagliata in nessuna attività: la scelta/tastiera/tasto si scuote un momento e si riprova subito.
 
-- **🎮 Gioco "Ascolta e trova"** — in Numeri, Lettere, Sillabe/Parole/Inglese, con il pulsante sempre in cima: la voce chiede un elemento e il bambino lo tocca tra 2 (o 3) scelte grandi (per le lettere la voce pronuncia il suono). Nelle Parole le scelte mostrano prima solo la parola scritta: le figure compaiono come aiuto al terzo tentativo. Nessun tempo limite, nessuna penalità. Lo stesso numero/lettera/parola non si ripete mai per 2-3 round di fila, e dopo un complimento c'è una pausa naturale (si aspetta che la voce finisca di parlare) prima della domanda successiva.
+- **☀️ Percorso di oggi** — il pulsante grande in home: sei esercizi brevi di materie diverse, con un tabellone che mostra cosa è fatto e cosa manca, e una fine chiara. Sceglie più spesso ciò che riesce meno, ma comincia e finisce con qualcosa di più facile. Se si esce a metà si riprende nella stessa giornata. Il genitore sceglie le materie.
+- **🎮 Gioco "Ascolta e trova" — in Numeri, Lettere, Sillabe/Parole/Inglese, con il pulsante sempre in cima: la voce chiede un elemento e il bambino lo tocca tra 2 (o 3) scelte grandi (per le lettere la voce pronuncia il suono). Nelle Parole le scelte mostrano prima solo la parola scritta: le figure compaiono come aiuto al terzo tentativo. Nessun tempo limite, nessuna penalità. Lo stesso numero/lettera/parola non si ripete mai per 2-3 round di fila, e dopo un complimento c'è una pausa naturale (si aspetta che la voce finisca di parlare) prima della domanda successiva.
 - **🦊 Gino, la mascotte, sale di livello** — un traguardo globale per bambino: ogni 10 risposte giuste in QUALSIASI gioco Gino sale di livello (fino a 12), balla con un salto d'entrata ed esce festante con coriandoli sparsi (e un "ta-da" musicale). Nei primi 6 livelli sblocca accessori fissi che restano suoi per sempre — bandana, occhiali da sole, mantello da supereroe, corona, bacchetta magica. Dal livello 7 al 12 sblocca accessori **a tema stagionale** (cappellino, borsa, scarpe, un oggetto speciale, decorazioni fluttuanti e infine una corona suprema): ognuno assume l'aspetto della stagione reale in cui viene sbloccato la prima volta e resta così per sempre — un po' come i personaggi di Duolingo. Una barra di progresso con la miniatura di Gino (già vestito) mostra quanto manca al prossimo livello, al posto delle vecchie stelle.
 - **👦👧 Più bambini** — ogni bambino ha il suo profilo (nome, genere, difficoltà) e i **suoi** progressi. Dall'area genitori si sceglie chi gioca, si aggiunge un nuovo bambino o si modifica/elimina un profilo. I profili restano salvati sul dispositivo.
 - **👋 Nome e genere** — inseriti al primo avvio; i complimenti sono personalizzati e corretti al maschile/femminile ("Brava Sofia!", "Bravissimo Marco!").
@@ -58,7 +64,9 @@ Nessuna penalità sulla risposta sbagliata in nessuna attività: la scelta/tasti
   - velocità della voce, voce e suoni di festa (per il dispositivo)
   - microfono per l'Inglese: spento, Riascolta o Riconosci (per il dispositivo, con nota sulla privacy)
   - "🔬 Prova voce e microfono": tre prove separate e un riassunto da copiare per chi deve capire un problema
-  - progressi per bambino con livello per attività e azzeramento
+  - materie da cui prendere il percorso di oggi (per bambino)
+  - 💾 copia di sicurezza: i progressi di tutti i bambini in un file da conservare o portare su un altro telefono; il ripristino (anche al primo avvio) non sostituisce mai un bambino che qui è già più avanti
+  - progressi per bambino con livello per attività, percorsi completati e azzeramento
 
 ## Come provarla
 
@@ -90,7 +98,8 @@ index.html            pagina unica dell'app
 css/style.css         stile (variabili, pulsanti grandi, animazioni delicate)
 js/data.js            contenuti: numeri, lettere, parole, frasi di rinforzo
 js/voce.js            voce, registrazione e riconoscimento vocale
-js/app.js             navigazione, giochi, area genitori
+js/copia.js           copia di sicurezza: crea, controlla e unisce i dati
+js/app.js             navigazione, giochi, percorso, area genitori
 manifest.webmanifest  installazione come app
 sw.js                 funzionamento offline (cache)
 icons/                icona dell'app (SVG + PNG)
