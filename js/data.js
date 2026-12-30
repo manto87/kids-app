@@ -350,14 +350,12 @@ const DATA = {
   lineaNumeri: {
     id: 'linea',
     titolo: 'La Linea dei Numeri',
-    emoji: '➖',
+    emoji: '🎚️',
     /* Ispirata alla "linea del 20" del metodo analogico di Camillo
-       Bortolato: si conta toccando i tasti uno alla volta, in avanti per
-       addizione o indietro per sottrazione. Se il calcolo resta entro il
-       10 si mostra la linea del 10 (js/app.js, vaiLineaNumeri sceglie in
-       base a max(a, risultato)); altrimenti la linea del 20, coi due
-       colori del cambio decina come nello strumento originale. Il
-       risultato non è mai scritto a mano, si calcola da a/op/b.
+       Bortolato: una leva per numero, si tirano su per aggiungere e giù
+       per togliere. Se il calcolo resta entro il 10 si mostra la linea
+       del 10, altrimenti quella del 20. Il risultato non è mai scritto a
+       mano, si calcola da a/op/b.
        Sottrazioni sempre con b <= a, tutto entro 0-20. */
     elenco: [
       { id: 'ln-1',  op: '+', a: 3,  b: 4 },
