@@ -272,29 +272,13 @@ Gli script `scratchpad/...` citati sotto non esistono più.
       mai scritto a mano — verificare leggendo `.problema-testo` dal DOM,
       trovando il problema corrispondente in `DATA.problemi.elenco` e
       ricalcolando il risultato, poi digitarlo sulla tastiera.
-    - **La Linea dei Numeri** (`DATA.lineaNumeri.elenco`, terza voce del
-      menu Matematica, `vaiLineaNumeri()`): ispirata alla linea del 10/20
-      del metodo analogico di Camillo Bortolato — NON tastiera numerica,
-      si tocca ogni tasto `.tasto-linea[data-numero]` UNO ALLA VOLTA,
-      avanti per `+` o indietro per `-`, partendo dal tasto `a` (già
-      `.corrente` all'ingresso). `maxServito = Math.max(a, risultato)`:
-      se `<= 10` si mostrano 10 tasti (linea del 10), altrimenti 20
-      (linea del 20) con `.decina-1` (1-10) e `.decina-2` (11-20) di
-      colore diverso, raggruppati in blocchi da 5 (`.linea-gruppo`) come
-      i gruppi di dita dello strumento originale. Tap corretto → il tasto
-      lasciato diventa `.visitato` (scia del percorso), il nuovo diventa
-      `.corrente`; al passo numero `b` si raggiunge il traguardo (stesso
-      smistamento verso `vaiLivelloSuperato` degli altri giochi). Tap
-      sbagliato → SOLO quel tasto si scuote (`.scossa`), il percorso non
-      avanza, nessuna penalità, si può ritoccare il tasto giusto subito.
-      ATTENZIONE nei test Playwright: `.tasto-linea.corrente` ha
-      `animation: pulsa` continua, quindi Playwright lo considera "mai
-      stabile" e un click su di esso va in timeout — non cliccarlo mai
-      direttamente nei test (scegliere un tasto "sbagliato" diverso dal
-      corrente per testare un tap sbagliato). La domanda è scelta a caso
-      a ogni ingresso: leggere dal DOM il testo "Parti da {a}. {Aggiungi/
-      Togli} {b}." per sapere quale problema è stato estratto, non
-      indovinare. Verificare con `scratchpad/verify-linea-numeri.js`.
+    - **La Linea dei Numeri** (`DATA.lineaNumeri.elenco`, `vaiLineaNumeri()`):
+      leve `.leva[data-numero]` (classe `.su` = alzata), una riga `.leve` per
+      decina, linea del 10 o del 20 secondo `Math.max(a, risultato)`. Si parte
+      con `a` leve su; giusta è solo la prima abbassata (`+`) o l'ultima alzata
+      (`-`: per 8−5 si tira giù l'8, non il 7). Si trascina in verticale o si
+      tocca (`collegaLeve()`, che perdona la mira se il dito cade accanto alla
+      leva giusta: nei test, per sbagliare, scegliere una leva distante).
 19. Scienze (`DATA.scienze`, `vaiScienze()`): `#vai-indovinelli` →
     `vaiIndovinelloCibo()` (trascinare `.scienze-tile[data-cibo]` su
     `#scienze-animale`; la risposta è in `DATA.scienze.indovinelli`, da

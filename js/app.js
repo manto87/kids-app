@@ -1146,7 +1146,7 @@
         <button class="btn-modulo indaco" id="vai-numeri"><span class="emoji">🔢</span> Numeri</button>
         <button class="btn-modulo indaco" id="vai-forme"><span class="emoji">🔷</span> Forme e Figure</button>
         <button class="btn-modulo indaco" id="vai-problemi"><span class="emoji">➕</span> Problemi</button>
-        <button class="btn-modulo indaco" id="vai-linea"><span class="emoji">➖</span> La Linea dei Numeri</button>
+        <button class="btn-modulo indaco" id="vai-linea"><span class="emoji">🎚️</span> La Linea dei Numeri</button>
         <button class="btn-modulo indaco" id="vai-scrivi-numeri"><span class="emoji">✍️</span> Scrivi i Numeri</button>
       </div>
     `);
@@ -1301,74 +1301,129 @@
   }
 
   /* ---------- GIOCO "LA LINEA DEI NUMERI" ----------
-     Ispirato alla linea del 10/20 del metodo analogico di Camillo
-     Bortolato: si conta toccando i tasti UNO ALLA VOLTA, in avanti per
-     addizione o indietro per sottrazione — non si scrive il risultato,
-     si "cammina" lungo la linea come con lo strumento fisico. Se il
-     calcolo resta entro il 10 si mostra la linea del 10, altrimenti la
-     linea del 20 coi due colori del cambio decina. */
+     Riproduce la linea del 10/20 del metodo analogico di Camillo
+     Bortolato: una leva per ogni numero. La quantità di partenza è già
+     alzata; per aggiungere si tirano su le leve successive, per togliere
+     si tirano giù partendo dall'ultima alzata, UNA ALLA VOLTA. Le leve
+     alzate SONO la quantità: si vede, non si calcola. */
   function vaiLineaNumeri() {
     const problema = scegliBersaglio(DATA.lineaNumeri.elenco, 'linea');
-    const risultato = problema.op === '+' ? problema.a + problema.b : problema.a - problema.b;
-    const maxServito = Math.max(problema.a, risultato);
-    const totaleTasti = maxServito > 10 ? 20 : 10;
+    const { a, b } = problema;
+    const aggiunge = problema.op === '+';
+    const risultato = aggiunge ? a + b : a - b;
+    const totaleLeve = Math.max(a, risultato) > 10 ? 20 : 10;
 
-    // tasti raggruppati in blocchi da 5 (come i gruppi di dita nello
-    // strumento originale): il gap maggiore fra gruppi crea la
-    // separazione visiva, quello interno tiene vicini i 5 tasti
-    let gruppiHtml = '';
-    for (let inizio = 1; inizio <= totaleTasti; inizio += 5) {
-      let tastiGruppo = '';
-      for (let n = inizio; n < inizio + 5 && n <= totaleTasti; n++) {
-        const decina = n <= 10 ? 'decina-1' : 'decina-2';
-        const corrente = n === problema.a ? ' corrente' : '';
-        tastiGruppo += `<button class="tasto-linea ${decina}${corrente}" id="tasto-linea-${n}" data-numero="${n}">${n}</button>`;
-      }
-      gruppiHtml += `<div class="linea-gruppo">${tastiGruppo}</div>`;
+    // una riga per decina; dentro, due cinquine separate da uno spazio
+    let righe = '';
+    for (let n = 1; n <= totaleLeve; n++) {
+      if (n % 10 === 1) righe += `<div class="leve decina-${n > 10 ? 2 : 1}">`;
+      righe += `<button class="leva ${n <= a ? 'su' : ''}" id="leva-${n}" data-numero="${n}" aria-pressed="${n <= a}"><span>${n}</span></button>`;
+      if (n % 10 === 0) righe += '</div>';
     }
 
-    const verbo = problema.op === '+' ? 'Aggiungi' : 'Togli';
-    const testo = `Parti da ${problema.a}. ${verbo} ${problema.b}.`;
-
+    const testo = `Parti da ${a}. ${aggiunge ? 'Aggiungi' : 'Togli'} ${b}.`;
+    const istruzione = aggiunge ? `Tira su ${b} leve.` : `Tira giù ${b} leve.`;
     render(`
-      ${barra('➖ La Linea dei Numeri')}
+      ${barra('🎚️ La Linea dei Numeri')}
       ${barraLivello()}
-      <div class="problema-testo">${testo}</div>
-      <div class="linea-numeri">${gruppiHtml}</div>
+      <div class="scienze-domanda">
+        <div class="problema-testo">${testo}<br><span class="linea-istruzione">${aggiunge ? '⬆️' : '⬇️'} ${istruzione}</span></div>
+        <button class="btn-tondo btn-audio" id="btn-domanda" aria-label="Ascolta">🔊</button>
+      </div>
+      <div class="linea-numeri">${righe}</div>
+      <div class="linea-conto" aria-hidden="true">${'<i></i>'.repeat(b)}</div>
     `);
-
     collegaCasa();
-    parla(testo);
+    parla(`${testo} ${istruzione}`);
+    document.getElementById('btn-domanda').addEventListener('click', () => parla(`${testo} ${istruzione}`));
 
-    let posizione = problema.a;
-    let passiFatti = 0;
+    let alzate = a;
+    let fatti = 0;
+    let errori = 0;
+    const leva = (n) => document.getElementById(`leva-${n}`);
+    // l'unica leva giusta in questo momento
+    const attesa = () => aggiunge ? alzate + 1 : alzate;
 
-    app.querySelectorAll('.tasto-linea').forEach(tasto => {
-      tasto.addEventListener('click', () => {
-        if (passiFatti >= problema.b) return; // traguardo già raggiunto
-        const numero = Number(tasto.dataset.numero);
-        const atteso = problema.op === '+' ? posizione + 1 : posizione - 1;
+    function aziona(n) {
+      if (fatti >= b) return;
+      const el = leva(n);
+      if (n !== attesa()) {
+        errori++;
+        registra('linea', problema.id, false);
+        scuoti(el);
+        if (errori >= 2) leva(attesa()).classList.add('aiuto');
+        // l'incoraggiamento dice anche cosa fare: tirare la leva accanto
+        parla(errori >= 2 ? `${incoraggiamento()} ${aggiunge ? 'Tira su' : 'Tira giù'} il ${attesa()}.` : incoraggiamento());
+        return;
+      }
+      errori = 0;
+      el.classList.remove('aiuto');
+      el.classList.toggle('su', aggiunge);
+      el.setAttribute('aria-pressed', aggiunge);
+      alzate += aggiunge ? 1 : -1;
+      app.querySelectorAll('.linea-conto i')[fatti].classList.add('fatta');
+      fatti++;
+      if (fatti < b) {
+        parla(String(alzate));   // si conta ad alta voce la quantità rimasta su
+        return;
+      }
+      app.querySelector('.linea-numeri').classList.add('finita');
+      festeggiaMascotte();
+      const dopoLode = seguito(registra('linea', problema.id, true), () => vaiLineaNumeri());
+      parlaEPoi(`${lode()} ${a} ${aggiunge ? 'più' : 'meno'} ${b} fa ${risultato}!`, { festa: true }, dopoLode);
+    }
 
-        if (numero === atteso) {
-          const tastoAttuale = document.getElementById('tasto-linea-' + posizione);
-          if (tastoAttuale) { tastoAttuale.classList.remove('corrente'); tastoAttuale.classList.add('visitato'); }
-          tasto.classList.add('corrente');
-          posizione = numero;
-          passiFatti++;
+    app.querySelectorAll('.leve').forEach(riga => collegaLeve(riga, attesa, aziona));
+  }
 
-          if (passiFatti === problema.b) {
-            festeggiaMascotte();
-            const salito = registra('linea', problema.id, true);
-            const dopoLode = seguito(salito, () => vaiLineaNumeri());
-            parlaEPoi(lode(), { festa: true }, dopoLode);
-          }
-        } else {
-          registra('linea', problema.id, false);
-          tasto.classList.add('scossa');
-          dopo(400, () => tasto.classList.remove('scossa'));
-          parla(incoraggiamento());
-        }
-      });
+  /* Una leva si tira col dito (su o giù) oppure si tocca. Le leve sono
+     strette: se il dito cade appena accanto a quella giusta, vale quella
+     giusta — l'esercizio è contare, non prendere la mira. */
+  function collegaLeve(riga, attesa, aziona) {
+    const leve = [...riga.querySelectorAll('.leva')];
+    const centro = (el) => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; };
+
+    riga.addEventListener('pointerdown', (inizio) => {
+      if (riga.querySelector('.in-mano')) return;   // un dito alla volta
+      inizio.preventDefault();
+      const g = generazione;
+      const distanzaDa = (el) => Math.abs(centro(el) - inizio.clientX);
+      const passo = centro(leve[1]) - centro(leve[0]);
+      const giusta = leve.find(el => Number(el.dataset.numero) === attesa());
+      const el = giusta && distanzaDa(giusta) < passo * 0.8
+        ? giusta : leve.reduce((x, y) => distanzaDa(y) < distanzaDa(x) ? y : x);
+      const linguetta = el.firstElementChild;
+      const corsa = el.clientHeight - linguetta.offsetHeight;
+      const su = el.classList.contains('su');
+      let spostamento = 0;   // quanto è stata tirata nel suo verso (0..corsa)
+      let mosso = false;
+      el.classList.add('in-mano');
+
+      const muovi = (ev) => {
+        if (ev.pointerId !== inizio.pointerId) return;
+        const dy = ev.clientY - inizio.clientY;
+        if (Math.abs(dy) > 8 || Math.abs(ev.clientX - inizio.clientX) > 14) mosso = true;
+        spostamento = Math.max(0, Math.min(corsa, su ? dy : -dy));
+        linguetta.style.transform = `translateY(${su ? spostamento - corsa : -spostamento}px)`;
+      };
+      const lascia = (ev) => {
+        if (ev.pointerId !== inizio.pointerId) return;
+        document.removeEventListener('pointermove', muovi);
+        document.removeEventListener('pointerup', lascia);
+        document.removeEventListener('pointercancel', lascia);
+        el.classList.remove('in-mano');
+        linguetta.style.transform = '';
+        if (g !== generazione || ev.type === 'pointercancel') return;
+        if (!mosso || spostamento > corsa * 0.3) aziona(Number(el.dataset.numero));
+      };
+      document.addEventListener('pointermove', muovi);
+      document.addEventListener('pointerup', lascia);
+      document.addEventListener('pointercancel', lascia);
+    });
+    // tastiera e lettori di schermo: "click" senza puntatore
+    riga.addEventListener('click', (e) => {
+      const el = e.target.closest('.leva');
+      if (el && e.detail === 0) aziona(Number(el.dataset.numero));
     });
   }
 
@@ -1854,7 +1909,7 @@
     { id: 'trova-numeri',      materia: 'matematica', emoji: '🔢', titolo: 'Trova il numero', giri: 2, avvia: () => vaiGioco('numeri', DATA.numeri.items, vaiHome) },
     { id: 'forme',             materia: 'matematica', emoji: '🔷', titolo: 'Conta le forme',  giri: 2, avvia: () => vaiForme() },
     { id: 'problemi',          materia: 'matematica', emoji: '➕', titolo: 'Un problema',     giri: 1, avvia: () => vaiProblemi() },
-    { id: 'linea',             materia: 'matematica', emoji: '👣', titolo: 'La linea dei numeri', giri: 1, avvia: () => vaiLineaNumeri() },
+    { id: 'linea',             materia: 'matematica', emoji: '🎚️', titolo: 'La linea dei numeri', giri: 1, avvia: () => vaiLineaNumeri() },
     { id: 'scrivi-numeri',     materia: 'matematica', emoji: '✍️', titolo: 'Scrivi il numero', giri: 1, avvia: () => vaiDettato('numeri') },
     { id: 'trova-lettere',     materia: 'italiano',   emoji: '🔤', titolo: 'Trova la lettera', giri: 2, avvia: () => vaiGioco('lettere', DATA.lettere.items, vaiHome) },
     { id: 'sillabe',           materia: 'italiano',   emoji: '🧩', titolo: 'Le sillabe',      giri: 1, avvia: () => vaiSillabeGioco(casuale(DATA.sillabe.gruppi)) },
@@ -3041,7 +3096,7 @@
     'scrivi-lettere': '✍️ Scrivi lettere',
     'forme': '🔷 Forme e figure',
     'problemi': '➕ Problemi',
-    'linea': '➖ Linea dei numeri',
+    'linea': '🎚️ Linea dei numeri',
     'sillabe-b': '🧩 Sillabe B',
     'sillabe-c': '🧩 Sillabe C',
     'sillabe-f': '🧩 Sillabe F',

@@ -61,6 +61,10 @@ async function trascina(p, da, a) {
   await p.mouse.move(r2.x + r2.width / 2, r2.y + r2.height / 2, { steps: 6 });
   await p.mouse.up();
 }
+const leggiLinea = async (p) => {
+  const [, a, verbo, b] = (await p.textContent('.problema-testo')).match(/Parti da (\d+)\. (\w+) (\d+)/);
+  return { a: +a, b: +b, togli: verbo === 'Togli' };
+};
 // dà la risposta giusta nel gioco mostrato (non copre "scrivi")
 async function risolvi(p, attivita) {
   const prima = await progresso(p);
@@ -73,8 +77,8 @@ async function risolvi(p, attivita) {
   } else if (attivita === 'forme') {
     for (let n = 1; n < 20 && !(await fatto()); n++) { await digita(p, String(n)); await p.click('[data-tasto="conferma"]'); }
   } else if (attivita === 'linea') {
-    const [, a, verbo, b] = (await p.textContent('.problema-testo')).match(/Parti da (\d+)\. (\w+) (\d+)/);
-    for (let i = 1; i <= b; i++) await p.click(`[data-numero="${verbo === 'Togli' ? a - i : +a + i}"]`);
+    const { a, b, togli } = await leggiLinea(p);
+    for (let i = 0; i < b; i++) await p.click(`.leva[data-numero="${togli ? a - i : a + 1 + i}"]`);
   } else if (attivita === 'soldi') {
     const prezzo = parseInt(await p.textContent('.prezzo'), 10);
     for (let i = 0; i < prezzo; i++) await p.click('[data-taglio="1"]');
@@ -357,6 +361,40 @@ prova('tutte le schermate si aprono senza errori', async (p) => {
   }
 });
 
+prova('linea dei numeri: leve tirate su e giù col dito', async (p) => {
+  const visti = new Set();
+  for (let giro = 0; giro < 40 && visti.size < 2; giro++) {
+    await p.click('#vai-matematica');
+    await p.click('#vai-linea');
+    const { a, b, togli } = await leggiLinea(p);
+    if (visti.has(togli)) { await p.click('#btn-casa'); continue; }
+    visti.add(togli);
+    const su = () => p.locator('.leva.su').count();
+    const tira = async (n, dy) => {
+      const r = await p.locator(`.leva[data-numero="${n}"]`).boundingBox();
+      await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+      await p.mouse.down();
+      await p.mouse.move(r.x + r.width / 2, r.y + r.height / 2 + dy, { steps: 5 });
+      await p.mouse.up();
+    };
+    assicura(await su() === a, `partenza ${await su()} invece di ${a}`);
+    const prima = await progresso(p);
+    const verso = togli ? 60 : -60;
+    await tira(togli ? a - 2 : a + 3, verso);               // leva sbagliata
+    assicura(await su() === a, 'leva sbagliata accettata');
+    await tira(togli ? a : a + 1, -verso);                    // verso sbagliato
+    assicura(await su() === a, 'verso sbagliato accettato');
+    for (let i = 0; i < b; i++) {
+      await tira(togli ? a - i : a + 1 + i, verso);
+      assicura(await su() === (togli ? a - i - 1 : a + i + 1), 'leva giusta non mossa');
+    }
+    assicura(await progresso(p) === prima + 1, 'non conclusa');
+    await attendiDetta(p, `${a} ${togli ? 'meno' : 'più'} ${b} fa ${togli ? a - b : a + b}`);
+    await p.click('#btn-casa');
+  }
+  assicura(visti.size === 2, 'non sono usciti sia il più sia il meno');
+});
+
 /* ---------- autonomia ---------- */
 
 prova('orologio: lancette giuste per ogni ora', async (p) => {
@@ -572,6 +610,12 @@ prova('schermo piccolo: tutto visibile senza scorrere', async (p) => {
       await controlla(`${v} ${w}`);
       await p.click('#btn-casa');
     }
+    await p.click('#vai-matematica');
+    // il caso più alto: due righe di leve e il testo più lungo
+    await p.evaluate(() => { DATA.lineaNumeri.elenco = DATA.lineaNumeri.elenco.filter(x => x.a === 12); });
+    await p.click('#vai-linea');
+    await controlla(`linea ${w}`, '.leva, .linea-conto');
+    await p.click('#btn-casa');
     await p.click('#vai-italiano');
     await p.click('#vai-sillabe');
     await p.click('[data-gruppo="m"]');
