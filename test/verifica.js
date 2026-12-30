@@ -61,6 +61,42 @@ async function trascina(p, da, a) {
   await p.mouse.move(r2.x + r2.width / 2, r2.y + r2.height / 2, { steps: 6 });
   await p.mouse.up();
 }
+// dà la risposta giusta nel gioco mostrato (non copre "scrivi")
+async function risolvi(p, attivita) {
+  const prima = await progresso(p);
+  const fatto = async () => await progresso(p) > prima;
+  if (/^(trova|completa|orologio|giorni)/.test(attivita)) {
+    for (const s of await p.$$('.scelta')) { if (await s.isEnabled()) await s.click(); if (await fatto()) return; }
+  } else if (attivita === 'problemi') {
+    await digita(p, await risultatoProblema(p));
+    await p.click('[data-tasto="conferma"]');
+  } else if (attivita === 'forme') {
+    for (let n = 1; n < 20 && !(await fatto()); n++) { await digita(p, String(n)); await p.click('[data-tasto="conferma"]'); }
+  } else if (attivita === 'linea') {
+    const [, a, verbo, b] = (await p.textContent('.problema-testo')).match(/Parti da (\d+)\. (\w+) (\d+)/);
+    for (let i = 1; i <= b; i++) await p.click(`[data-numero="${verbo === 'Togli' ? a - i : +a + i}"]`);
+  } else if (attivita === 'soldi') {
+    const prezzo = parseInt(await p.textContent('.prezzo'), 10);
+    for (let i = 0; i < prezzo; i++) await p.click('[data-taglio="1"]');
+    await p.click('#btn-paga');
+  } else if (attivita === 'azioni') {
+    const n = await p.locator('.azione').count();
+    for (let i = 0; i < n; i++) await p.click(`.azione[data-passo="${i}"]`);
+  } else if (attivita === 'sillabe') {
+    for (const s of await p.$$eval('.sillaba-riga', l => l.map(x => x.dataset.sillaba))) {
+      if (await p.isVisible('#btn-ancora')) return;
+      await trascina(p, `#tile-${s}`, `.sillaba-riga[data-sillaba="${s}"]`);
+    }
+  } else if (attivita === 'scienze-cibo') {
+    const cibo = await p.evaluate(() => DATA.scienze.indovinelli.find(i => document.querySelector('.problema-testo').textContent.includes(i.testo)).cibo);
+    await trascina(p, `[data-cibo="${cibo}"]`, '#scienze-animale');
+  } else {
+    const gruppo = await p.evaluate((t) => DATA.scienze.temi.find(x => 'scienze-' + x.id === t).gruppi
+      .find(g => g.animali.includes(document.getElementById('animale-tile').dataset.animale)).id, attivita);
+    await trascina(p, '#animale-tile', `[data-gruppo-animali="${gruppo}"]`);
+  }
+  assicura(await fatto(), 'risposta giusta non accettata in ' + attivita);
+}
 async function apriRipeti(p) {
   await p.click('#vai-inglese');
   await p.click('[data-cat]');
@@ -244,6 +280,8 @@ prova('iPhone da schermata Home: riconoscimento non proposto, si registra', asyn
 
 prova('area genitori: prova voce e microfono', async (p) => {
   await apriGenitori(p);
+  const sborda = await p.$$eval('.riga-stat', l => l.filter(r => r.lastElementChild.getBoundingClientRect().right > r.getBoundingClientRect().right + 1).map(r => r.textContent));
+  assicura(!sborda.length, 'righe che sbordano: ' + sborda);
   await p.waitForFunction(() => /Versione: /.test(document.getElementById('versione-app').textContent));
   await p.click('#btn-diagnostica-voce');
   await p.click('#btn-prova-voce');
@@ -304,6 +342,7 @@ prova('tutte le schermate si aprono senza errori', async (p) => {
     '#vai-matematica': ['#vai-numeri', '#vai-forme', '#vai-problemi', '#vai-linea', '#vai-scrivi-numeri'],
     '#vai-italiano': ['#vai-lettere', '#vai-sillabe', '#vai-parole', '#vai-scrivi-lettere'],
     '#vai-inglese': ['[data-cat]'],
+    '#vai-autonomia': ['#vai-orologio', '#vai-giorni', '#vai-soldi', '#vai-azioni'],
     '#vai-scienze': ['#vai-indovinelli', '[data-tema="dieta"]', '[data-tema="nascita"]', '[data-tema="scheletro"]'],
   })) {
     for (const v of voci) {
@@ -318,17 +357,237 @@ prova('tutte le schermate si aprono senza errori', async (p) => {
   }
 });
 
-prova('schermo piccolo: tutte le materie e «Avanti» visibili', async (p) => {
-  const dentro = (sel) => p.evaluate((q) => document.querySelector(q).getBoundingClientRect().bottom <= innerHeight, sel);
-  await p.setViewportSize({ width: 320, height: 568 });
-  assicura(await dentro('#vai-scienze'), 'Scienze fuori a 320x568');
+/* ---------- autonomia ---------- */
+
+prova('orologio: lancette giuste per ogni ora', async (p) => {
+  await p.click('#vai-autonomia');
+  await p.click('#vai-orologio');
+  const errori = await p.evaluate(() => {
+    const male = [];
+    document.querySelectorAll('.scelta').forEach(c => {
+      const [h, m] = c.dataset.id.split(':').map(Number);
+      const [lunga, corta] = [...c.querySelectorAll('line')].map(l =>
+        (Math.atan2(l.getAttribute('y2') - 100, l.getAttribute('x2') - 100) * 180 / Math.PI + 90 + 360) % 360);
+      const scarto = (a, b) => Math.abs((a - b + 540) % 360 - 180);
+      if (scarto(lunga, m * 6) > 1 || scarto(corta, (h % 12) * 30 + m / 2) > 1) male.push(c.dataset.id);
+    });
+    return male;
+  });
+  assicura(!errori.length, 'sbagliate: ' + errori);
+  await risolvi(p, 'orologio');
+}, { profilo: { livelli: { orologio: 3 } } });
+
+prova('giorni: la risposta accettata è quella vera', async (p) => {
+  await p.click('#vai-autonomia');
+  await p.click('#vai-giorni');
+  for (let i = 0; i < 4; i++) {
+    const testo = await p.textContent('.problema-testo');
+    await risolvi(p, 'giorni');
+    const giusta = await p.evaluate(() => document.querySelector('.scelta.giusta').dataset.id);
+    const ok = await p.evaluate(([t, g]) => {
+      const s = DATA.autonomia.giorni;
+      const noto = s.find(x => t.includes(x));
+      return s[(s.indexOf(noto) + (/dopo|domani/.test(t) ? 1 : 6)) % 7] === g;
+    }, [testo, giusta]);
+    assicura(ok, `${testo} → ${giusta}`);
+    await p.waitForFunction(() => !document.querySelector('.scelta.giusta'), null, { timeout: 5000 });
+  }
+}, { profilo: { livelli: { giorni: 3 } } });
+
+prova('soldi: troppi, si tolgono, prezzo esatto', async (p) => {
+  await p.click('#vai-autonomia');
+  await p.click('#vai-soldi');
+  const prezzo = parseInt(await p.textContent('.prezzo'), 10);
+  for (let i = 0; i <= prezzo; i++) await p.click('[data-taglio="1"]');
+  await p.click('#btn-paga');
+  assicura(await progresso(p) === 0, 'accettato un euro di troppo');
+  await p.click('[data-messo="0"]');
+  await p.click('#btn-paga');
+  assicura(await progresso(p) === 1, 'prezzo esatto rifiutato');
+});
+
+prova('contenuti di autonomia coerenti', async (p) => {
+  const male = await p.evaluate(() => {
+    const a = DATA.autonomia, m = [];
+    const doppi = (l) => new Set(l).size !== l.length;
+    if (doppi(a.soldi.map(x => x.id)) || doppi(a.azioni.map(x => x.id))) m.push('id doppi');
+    a.azioni.forEach(s => { if (s.passi.length < 3 || doppi(s.passi.map(x => x.testo))) m.push(s.id); });
+    [[1, 5], [3, 9], [6, 20]].forEach(([x, y]) => { if (a.soldi.filter(s => s.prezzo >= x && s.prezzo <= y).length < 5) m.push('pochi prezzi ' + x); });
+    return m;
+  });
+  assicura(!male.length, male.join());
+});
+
+/* ---------- percorso di oggi ---------- */
+
+const oggi = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
+const statoPercorso = (p) => p.evaluate(() => JSON.parse(localStorage.profili).profili[0].percorso);
+
+// gioca il percorso salvato fino in fondo, qualunque gioco proponga
+async function giocaPercorso(p) {
+  await p.click('#vai-percorso');
+  for (let passi = 0; passi < 40; passi++) {
+    await p.waitForSelector('#btn-tappa, #btn-altro, #btn-ancora, .barra-livello', { timeout: 6000 });
+    if (await p.isVisible('#btn-altro')) return;
+    if (await p.isVisible('#btn-ancora')) { await p.click('#btn-ancora'); continue; }
+    if (await p.isVisible('#btn-tappa')) await p.click('#btn-tappa');
+    const s = await statoPercorso(p);
+    if (s.indice >= s.tappe.length) { await p.waitForSelector('#btn-altro, #btn-ancora', { timeout: 6000 }); continue; }
+    await p.evaluate(() => { document.getElementById('app').firstElementChild.dataset.vecchia = '1'; });
+    await risolvi(p, s.tappe[s.indice]);
+    // la schermata cambia quando finisce il complimento
+    await p.waitForFunction(() => !document.querySelector('[data-vecchia]'), null, { timeout: 7000 });
+  }
+  throw new Error('il percorso non finisce');
+}
+const conTappe = (tappe, extra) => ({ profilo: { percorso: { data: oggi(), tappe, indice: 0, giri: 0 }, ...extra } });
+
+for (const [nome, tappe] of Object.entries({
+  A: ['trova-numeri', 'forme', 'problemi'],
+  B: ['linea', 'trova-lettere', 'trova-parole'],
+  C: ['completa', 'trova-inglese', 'scienze-cibo', 'soldi'],
+  D: ['scienze-dieta', 'giorni'],
+  E: ['scienze-nascita', 'azioni', 'orologio'],
+  F: ['scienze-scheletro', 'sillabe'],
+})) {
+  prova(`percorso ${nome}: ${tappe.join(', ')}`, async (p) => {
+    await giocaPercorso(p);
+    const prof = await p.evaluate(() => JSON.parse(localStorage.profili).profili[0]);
+    assicura(prof.percorsiFatti.join() === oggi(), 'giorno non registrato');
+    await p.click('#btn-fine');
+    assicura(/finito/.test(await p.textContent('#vai-percorso')), 'la home non lo dice');
+  }, conTappe(tappe, { progressoGlobale: 8 }));   // 8: a metà si sale anche di livello
+}
+
+prova('percorso: anche «scrivi» fa avanzare la tappa', async (p) => {
+  await p.click('#vai-percorso');
+  // si rientra finché non esce la I, che è facile da tracciare
+  for (let i = 0; i < 200; i++) {
+    await p.click('#btn-tappa');
+    if (await p.textContent('#guida') === 'I') break;
+    await p.click('#btn-casa');
+    await p.click('#vai-percorso');
+  }
+  const r = await p.locator('#lavagna-canvas').boundingBox();
+  const x = r.x + r.width / 2;
+  await p.mouse.move(x, r.y + 50);
+  await p.mouse.down();
+  await p.mouse.move(x, r.y + 190, { steps: 30 });
+  await p.mouse.up();
+  await p.click('#btn-fatto');
+  assicura((await statoPercorso(p)).indice === 1, 'tappa non chiusa');
+  await p.waitForSelector('#btn-altro', { timeout: 6000 });
+}, conTappe(['scrivi-lettere']));
+
+prova('percorso: composto da tutte le materie, si interrompe e riprende', async (p) => {
+  await p.click('#vai-percorso');
+  const s = await statoPercorso(p);
+  assicura(s.tappe.length === 6 && new Set(s.tappe).size === 6, 'tappe: ' + s.tappe);
+  assicura(await p.locator('.tappa').count() === 6, 'tabellone');
+  await p.click('#btn-tappa');
+  assicura(await p.isVisible('.barra-livello .pallini'), 'pallini assenti');
+  await p.click('#btn-casa');
+  assicura(/Continua/.test(await p.textContent('#vai-percorso')), 'non riprende');
+  await p.click('#vai-matematica');
+  await p.click('#vai-problemi');
+  assicura(!(await p.locator('.pallini').count()), 'gioco libero contato nel percorso');
+  await p.click('#btn-casa');
+  await p.click('#vai-percorso');
+  assicura((await statoPercorso(p)).tappe.join() === s.tappe.join(), 'percorso cambiato');
+});
+
+prova('percorso: solo le materie scelte dal genitore, almeno una', async (p) => {
+  await apriGenitori(p);
+  for (const m of ['matematica', 'italiano', 'inglese', 'scienze', 'autonomia']) await p.click(`[data-materia="${m}"]`);
+  await p.click('#btn-casa');
+  await p.click('#vai-percorso');
+  const t = (await statoPercorso(p)).tappe;
+  assicura(t.join() && t.every(x => ['orologio', 'giorni', 'soldi', 'azioni'].includes(x)), 'tappe: ' + t);
+});
+
+/* ---------- copia di sicurezza ---------- */
+
+const scegliFile = async (p, pulsante, contenuto) => {
+  const [f] = await Promise.all([p.waitForEvent('filechooser'), p.click(pulsante)]);
+  await f.setFiles({ name: 'impara-con-me.txt', mimeType: 'text/plain', buffer: Buffer.from(contenuto) });
+};
+
+prova('copia: salva, azzera, ripristina', async (p) => {
+  await apriGenitori(p);
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#btn-salva-copia')]);
+  const testo = fs.readFileSync(await d.path(), 'utf8');
+  await p.click('#btn-azzera');
+  await p.click('#btn-azzera');
+  await scegliFile(p, '#btn-ripristina', testo);
+  await p.click('#btn-conferma-ripristino');
+  const prof = await p.evaluate(() => JSON.parse(localStorage.profili).profili);
+  assicura(prof.length === 1 && prof[0].statistiche.problemi.giusti === 3 && prof[0].progressoGlobale === 25, JSON.stringify(prof));
+}, { profilo: { progressoGlobale: 25, statistiche: { problemi: { giusti: 3, sbagliati: 1, items: {} } } } });
+
+prova('copia: vecchia o malfatta non fa danni', async (p) => {
+  await apriGenitori(p);
+  await scegliFile(p, '#btn-ripristina', 'ciao');
+  await p.waitForFunction(() => /❌/.test(document.getElementById('zona-ripristino').textContent));
+  await scegliFile(p, '#btn-ripristina', JSON.stringify({ app: 'impara-con-me', data: 'x', profili: [
+    { id: 'a', nome: 'Sofia', genere: 'f', progressoGlobale: 5 },
+    { id: '"><img src=x onerror=window.__male=1>', nome: '<img src=x onerror=window.__male=1>', genere: 'm',
+      livelli: { problemi: '<img src=x onerror=window.__male=1>' }, statistiche: { problemi: { giusti: '<img src=x onerror=window.__male=1>' } } },
+    'rotto', null,
+  ] }));
+  await p.click('#btn-conferma-ripristino');
+  await p.click('.riga-profilo:nth-child(2) .btn-profilo');
+  await p.waitForTimeout(300);
+  const [prof, male] = await p.evaluate(() => [JSON.parse(localStorage.profili).profili, window.__male]);
+  assicura(!male, 'codice del file eseguito');
+  assicura(prof.length === 2 && prof[0].progressoGlobale === 25, 'progressi persi');
+}, { profilo: { progressoGlobale: 25 } });
+
+prova('copia: si ripristina anche al primo avvio', async (p) => {
+  await p.evaluate(() => { localStorage.profili = '{"profili":[]}'; });
+  await p.reload();
+  await scegliFile(p, '#btn-ho-copia', JSON.stringify({ app: 'impara-con-me', data: new Date(), profili: [{ id: 'z', nome: 'Luca', genere: 'm', progressoGlobale: 31 }] }));
+  await p.click('#btn-conferma-ripristino');
+  await p.click('#vai-percorso');
+  await attendiDetta(p, 'percorso di oggi');
+});
+
+prova('schermo piccolo: tutto visibile senza scorrere', async (p) => {
+  // il pulsante o la tessera più in basso deve stare nello schermo
+  const controlla = async (cosa, sel = 'button, .sillaba-tile') => {
+    const fuori = await p.evaluate((q) => Math.max(...[...document.querySelectorAll(q)].map(b => b.getBoundingClientRect().bottom)) - innerHeight, sel);
+    if (fuori > 0) male.push(`${cosa} +${Math.round(fuori)}px`);
+  };
+  const male = [];
+  for (const [w, h] of [[390, 664], [320, 568]]) {
+    await p.setViewportSize({ width: w, height: h });
+    await controlla(`home ${w}`);
+    for (const m of ['matematica', 'italiano', 'scienze', 'autonomia']) {
+      await p.click('#vai-' + m);
+      await controlla(`${m} ${w}`);
+      await p.click('#btn-casa');
+    }
+    for (const v of ['orologio', 'giorni', 'soldi', 'azioni']) {
+      await p.click('#vai-autonomia');
+      await p.click('#vai-' + v);
+      await controlla(`${v} ${w}`);
+      await p.click('#btn-casa');
+    }
+    await p.click('#vai-italiano');
+    await p.click('#vai-sillabe');
+    await p.click('[data-gruppo="m"]');
+    await controlla(`sillabe ${w}`);
+    await p.click('#btn-casa');
+    await p.click('#vai-percorso');
+    await controlla(`percorso ${w}`);
+    await p.click('#btn-casa');
+  }
   await p.setViewportSize({ width: 390, height: 664 });
-  assicura(await dentro('#vai-scienze'), 'Scienze fuori a 390x664');
   await apriRipeti(p);
   await p.click('#btn-microfono');
   await p.waitForSelector('#btn-avanti:visible', { timeout: 9000 });
-  assicura(await dentro('#btn-avanti'), 'Avanti fuori');
-}, { dispositivo: { microfono: 'riascolta' } });
+  await controlla('ripeti');
+  assicura(!male.length, male.join(', '));
+}, { dispositivo: { microfono: 'riascolta' }, profilo: { livelli: { orologio: 3, giorni: 3, soldi: 3, azioni: 3 } } });
 
 prova('senza connessione l\'app si apre', async (p, ctx) => {
   await p.evaluate(() => navigator.serviceWorker.ready);
@@ -387,7 +646,7 @@ prova('senza connessione l\'app si apre', async (p, ctx) => {
       await ctx.close();
     }
   };
-  await Promise.all(Array.from({ length: 5 }, lavora));
+  await Promise.all(Array.from({ length: 6 }, lavora));
   await browser.close();
   server.close();
   console.log(falliti ? `\n${falliti} prove fallite` : '\nTutto a posto');

@@ -1,7 +1,7 @@
 /* Service worker: rende l'app utilizzabile anche senza connessione.
    Alza VERSIONE quando cambiano i file, per aggiornare la cache. */
 
-const VERSIONE = 'impara-v21';
+const VERSIONE = 'impara-v22';
 
 const FILE_DA_SALVARE = [
   '.',
@@ -9,6 +9,7 @@ const FILE_DA_SALVARE = [
   'css/style.css',
   'js/data.js',
   'js/voce.js',
+  'js/copia.js',
   'js/app.js',
   'manifest.webmanifest',
   'icons/icon.svg',

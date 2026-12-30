@@ -109,18 +109,6 @@ button {
 
 /* ---------- schermata home ---------- */
 
-.home-testata {
-  text-align: center;
-  margin: 12px 0 20px;
-}
-
-.home-testata .logo { font-size: 64px; line-height: 1; }
-
-.home-testata h1 {
-  margin: 8px 0 0;
-  font-size: 34px;
-}
-
 .menu-moduli {
   display: flex;
   flex-direction: column;
@@ -700,11 +688,13 @@ button {
 
 /* ---------- gioco "sillabe" (trascina la sillaba sulla parola) ---------- */
 
+/* Righe e tessere devono stare TUTTE nello schermo: non si può
+   trascinare verso qualcosa che non si vede. */
 .sillaba-righe {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin: 6px 0 20px;
+  gap: clamp(6px, 1.2vh, 12px);
+  margin: 4px 0 clamp(4px, 1.4vh, 20px);
 }
 
 .sillaba-riga {
@@ -715,14 +705,14 @@ button {
   border: 4px solid var(--turchese-chiaro);
   border-radius: var(--raggio);
   box-shadow: var(--ombra);
-  padding: 10px 16px;
+  padding: clamp(2px, 0.8vh, 10px) 16px;
 }
 
 .sillaba-riga.completata { border-color: var(--verde); background: var(--verde-chiaro); }
 
 .sillaba-vuoto {
-  min-width: 64px;
-  height: 56px;
+  min-width: min(64px, 16.4vw);
+  height: clamp(42px, 7.2vh, 56px);
   padding: 0 6px;
   background: var(--giallo);
   border: 4px solid var(--arancio);
@@ -750,14 +740,14 @@ button {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
-  padding: 14px 0 24px;
+  gap: min(12px, 2vw);
+  padding: clamp(6px, 1.4vh, 14px) 0 clamp(4px, 2vh, 24px);
 }
 
 .sillaba-tile {
-  min-width: 64px;
-  height: 56px;
-  padding: 0 10px;
+  min-width: min(64px, 16.4vw);
+  height: clamp(42px, 7.2vh, 56px);
+  padding: 0 min(10px, 1vw);
   background: var(--turchese-chiaro);
   border: 4px solid var(--turchese);
   border-radius: 14px;
@@ -765,7 +755,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 30px;
+  font-size: clamp(21px, 6.8vw, 30px);
   font-weight: bold;
   touch-action: none;
   user-select: none;
@@ -1071,11 +1061,162 @@ button {
   justify-content: center;
   text-align: center;
   gap: 6px;
-  min-height: clamp(120px, 24vh, 200px);
-  padding: 14px 6px;
+  min-height: clamp(96px, 17vh, 190px);
+  padding: 8px 6px;
   font-size: clamp(20px, 6.4vw, 32px);
 }
-.menu-materie .emoji { font-size: 60px; }
+.menu-materie .emoji { font-size: clamp(38px, 7.5vh, 64px); line-height: 1.1; }
+.menu-materie .btn-modulo:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; gap: 16px; min-height: 84px; }
+
+/* la carta del percorso: il punto di partenza, più evidente delle materie */
+.carta-percorso {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 16px;
+  padding: 8px 16px;
+  background: #fdf0c8;
+  border: 5px solid var(--giallo);
+  border-radius: var(--raggio);
+  box-shadow: var(--ombra);
+  font-size: clamp(23px, 7vw, 34px);
+  font-weight: bold;
+  text-align: left;
+}
+.carta-percorso:active { transform: translateY(3px); }
+.carta-percorso.finito { background: var(--verde-chiaro); border-color: var(--verde); }
+.carta-percorso svg { display: block; }
+.carta-percorso .testo { flex: 1; }
+
+.pallini { display: inline-flex; gap: 7px; }
+.pallini i { width: 14px; height: 14px; border-radius: 50%; background: rgba(58,51,48,0.16); }
+.pallini i.fatta { background: var(--verde); }
+.pallini i.ora { background: var(--arancio); }
+.carta-percorso .pallini { display: flex; margin-top: 10px; }
+.livello-numero .pallini { float: right; margin-top: 3px; }
+
+.tappe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tappa {
+  position: relative;
+  padding: 12px 0;
+  text-align: center;
+  background: var(--carta);
+  border: 4px solid var(--blu-chiaro);
+  border-radius: 22px;
+}
+.tappa .figura { font-size: 40px; line-height: 1.2; }
+.tappa .segno { position: absolute; top: 4px; left: 9px; font-size: 18px; font-weight: bold; color: var(--testo-soft); }
+.tappa.fatta { background: var(--verde-chiaro); border-color: var(--verde); }
+.tappa.fatta .figura { opacity: 0.45; }
+.tappa.ora { border-color: var(--arancio); background: var(--arancio-chiaro); }
+.tappa-ora { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.tappa-ora .figura { font-size: 84px; line-height: 1.3; }
+.tappa-ora .problema-testo { font-size: 32px; }
+
+/* ---------- autonomia ---------- */
+
+.oggi {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  background: var(--carta);
+  border-radius: 20px;
+  font-size: 21px;
+}
+
+.orologio { width: 100%; max-width: clamp(110px, 23vh, 210px); display: block; }
+.scelta:has(.orologio) { min-height: 0; padding: 6px; }
+.legenda-orologio { text-align: center; margin: 12px 0 0; }
+.legenda-orologio .ore { color: #c23f6d; }
+.legenda-orologio .minuti { color: #2f73ba; }
+
+.vagoni { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 6px 0 14px; }
+.vagone {
+  min-width: 104px;
+  padding: 12px 8px;
+  text-align: center;
+  font-size: clamp(17px, 5vw, 22px);
+  font-weight: bold;
+  background: var(--turchese-chiaro);
+  border: 4px solid var(--turchese);
+  border-radius: 18px;
+}
+.vagone.buco { background: var(--carta); border-style: dashed; }
+.settimana { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.settimana[hidden] { display: none; }
+.settimana span { padding: 5px 9px; font-size: 16px; background: var(--carta); border-radius: 10px; }
+.settimana .noto { background: var(--turchese-chiaro); font-weight: bold; }
+.scelte-giorni { gap: 12px; }
+.scelte-giorni .scelta { min-height: clamp(70px, 12vh, 120px); font-size: clamp(21px, 6vw, 32px); }
+
+.soldi-oggetto { font-size: clamp(48px, 10vh, 68px); line-height: 1; }
+.prezzo { white-space: nowrap; padding: 0 8px; background: var(--giallo); border-radius: 10px; }
+.cassa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-height: clamp(84px, 17vh, 130px);
+  max-height: 300px;
+  padding: 10px;
+  background: var(--carta);
+  border: 4px dashed var(--turchese);
+  border-radius: var(--raggio);
+}
+.cassa.completata { border-style: solid; border-color: var(--verde); background: var(--verde-chiaro); }
+.cassa.scossa { animation: scuoti 0.4s ease; }
+.cassa .soldo { transform: scale(0.8); margin: -6px; }
+.cassa-totale { text-align: center; font-size: 24px; margin: 10px 0; }
+.portafoglio { display: flex; justify-content: center; gap: 12px; margin-bottom: 14px; }
+.soldo { font-size: 28px; font-weight: bold; box-shadow: var(--ombra); }
+.soldo small { font-size: 0.65em; }
+.moneta { width: 72px; height: 72px; border-radius: 50%; }
+/* come le monete vere: 1 € argento col bordo oro, 2 € il contrario */
+.soldo-1 { background: #dfe3e6; border: 9px solid #e0b64c; }
+.soldo-2 { background: #ecc862; border: 9px solid #c9ced2; }
+.banconota { width: 96px; height: 60px; border-radius: 8px; }
+.soldo-5 { background: #ccd3cf; border: 4px solid #8f9b95; }
+.soldo-10 { background: #f3b3a6; border: 4px solid #d2604c; }
+
+.passi { display: flex; justify-content: center; gap: 10px; margin-bottom: 14px; }
+.passo {
+  width: clamp(54px, 10vh, 72px);
+  height: clamp(54px, 10vh, 72px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  font-weight: bold;
+  color: var(--testo-soft);
+  background: var(--carta);
+  border: 4px dashed var(--turchese);
+  border-radius: 18px;
+}
+.passo.pieno { font-size: 40px; border-style: solid; background: var(--turchese-chiaro); }
+.azioni { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; flex: 1; align-content: center; }
+.azione {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: clamp(96px, 18vh, 150px);
+  padding: 6px;
+  font-size: clamp(16px, 4.8vw, 20px);
+  line-height: 1.15;
+  font-weight: bold;
+  background: var(--carta);
+  border: 4px solid var(--turchese);
+  border-radius: var(--raggio);
+  box-shadow: var(--ombra);
+}
+.azione .figura { font-size: clamp(38px, 8vh, 58px); line-height: 1.2; }
+.azione.usata { opacity: 0.25; }
+.azione.scossa { animation: scuoti 0.4s ease; }
+.azione.aiuto { outline: 6px solid var(--giallo); outline-offset: 2px; }
+
+.istruzione { text-align: center; margin: 0; }
 
 /* ---------- voce e microfono ---------- */
 
@@ -1108,9 +1249,16 @@ button {
 
 /* ---------- schermi piccoli ---------- */
 
+@media (max-height: 700px) { .tre + .legenda-orologio { display: none; } }
+
 @media (max-height: 620px) {
-  .home-testata .logo svg { width: 84px; height: 84px; }
-  .home-testata h1 { margin: 4px 0; }
+  .carta-percorso { margin-bottom: 10px; padding: 4px 14px; }
+  .carta-percorso svg { width: 72px; height: 72px; }
+  .menu-materie { gap: 10px; }
+  .istruzione, .legenda-orologio { display: none; }
+  #btn-paga { min-height: 68px; padding: 10px; }
+  .cassa-totale { margin: 4px 0; font-size: 20px; }
+  .portafoglio { margin-bottom: 8px; }
 }
 
 @media (max-width: 380px) {

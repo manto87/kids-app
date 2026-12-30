@@ -474,6 +474,66 @@ const DATA = {
       },
     ],
   },
+
+  /* AUTONOMIA: le cose di ogni giorno. */
+  autonomia: {
+    titolo: 'Autonomia', emoji: '🏡',
+    giorni: ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'],
+    /* prezzi in euro interi; `con` = nome con l'articolo */
+    soldi: [
+      { id: 'banana',     con: 'la banana',      emoji: '🍌', prezzo: 1 },
+      { id: 'succo',      con: 'il succo',       emoji: '🧃', prezzo: 2 },
+      { id: 'gelato',     con: 'il gelato',      emoji: '🍦', prezzo: 3 },
+      { id: 'panino',     con: 'il panino',      emoji: '🥪', prezzo: 4 },
+      { id: 'matita',     con: 'la matita',      emoji: '✏️', prezzo: 1 },
+      { id: 'quaderno',   con: 'il quaderno',    emoji: '📒', prezzo: 2 },
+      { id: 'palloncino', con: 'il palloncino',  emoji: '🎈', prezzo: 3 },
+      { id: 'torta',      con: 'la torta',       emoji: '🍰', prezzo: 5 },
+      { id: 'pizza',      con: 'la pizza',       emoji: '🍕', prezzo: 6 },
+      { id: 'fiori',      con: 'il mazzo di fiori', emoji: '💐', prezzo: 7 },
+      { id: 'pupazzo',    con: 'il pupazzo',     emoji: '🧸', prezzo: 8 },
+      { id: 'libro',      con: 'il libro',       emoji: '📕', prezzo: 9 },
+      { id: 'pallone',    con: 'il pallone',     emoji: '⚽', prezzo: 10 },
+      { id: 'cappello',   con: 'il cappello',    emoji: '🧢', prezzo: 12 },
+      { id: 'maglietta',  con: 'la maglietta',   emoji: '👕', prezzo: 14 },
+      { id: 'zaino',      con: 'lo zaino',       emoji: '🎒', prezzo: 18 },
+    ],
+    /* L'ordine dei passi deve essere obbligato (non una questione di
+       abitudini di casa). Ai livelli bassi si usano solo i primi tre. */
+    azioni: [
+      { id: 'mani',    titolo: 'Mi lavo le mani', passi: [
+        { emoji: '💧', testo: 'Bagno le mani' }, { emoji: '🧼', testo: 'Metto il sapone' },
+        { emoji: '🚿', testo: 'Sciacquo' }, { emoji: '🧻', testo: 'Asciugo le mani' }] },
+      { id: 'scuola',  titolo: 'Vado a scuola', passi: [
+        { emoji: '⏰', testo: 'Mi sveglio' }, { emoji: '👕', testo: 'Mi vesto' },
+        { emoji: '🚪', testo: 'Esco di casa' }, { emoji: '🏫', testo: 'Arrivo a scuola' }] },
+      { id: 'scarpe',  titolo: 'Mi metto le scarpe', passi: [
+        { emoji: '🧦', testo: 'Metto i calzini' }, { emoji: '👟', testo: 'Metto le scarpe' },
+        { emoji: '🚶', testo: 'Cammino' }] },
+      { id: 'banana',  titolo: 'Mangio la banana', passi: [
+        { emoji: '🍌', testo: 'Sbuccio la banana' }, { emoji: '😋', testo: 'Mangio la banana' },
+        { emoji: '🗑️', testo: 'Butto la buccia' }] },
+      { id: 'pranzo',  titolo: 'È ora di pranzo', passi: [
+        { emoji: '🍽️', testo: 'Apparecchio' }, { emoji: '🍝', testo: 'Mangio la pasta' },
+        { emoji: '🧽', testo: 'Lavo i piatti' }] },
+      { id: 'torta',   titolo: 'Faccio una torta', passi: [
+        { emoji: '🥣', testo: "Mescolo l'impasto" }, { emoji: '🔥', testo: 'Cuocio nel forno' },
+        { emoji: '🍰', testo: 'Mangio la torta' }] },
+      { id: 'spesa',   titolo: 'Faccio la spesa', passi: [
+        { emoji: '📝', testo: 'Scrivo la lista' }, { emoji: '🛒', testo: 'Riempio il carrello' },
+        { emoji: '💶', testo: 'Pago alla cassa' }, { emoji: '🏠', testo: 'Porto tutto a casa' }] },
+      { id: 'fiore',   titolo: 'Pianto un fiore', passi: [
+        { emoji: '🌰', testo: 'Pianto il seme' }, { emoji: '💧', testo: 'Annaffio la terra' },
+        { emoji: '🌱', testo: 'Nasce la piantina' },
+        { emoji: '🌻', testo: 'Sboccia il fiore' }] },
+      { id: 'nanna',   titolo: 'Vado a dormire', passi: [
+        { emoji: '🛏️', testo: 'Vado a letto' }, { emoji: '😴', testo: 'Dormo' },
+        { emoji: '🌞', testo: 'Mi sveglio al mattino' }] },
+      { id: 'lettera', titolo: 'Mando una lettera', passi: [
+        { emoji: '✍️', testo: 'Scrivo la lettera' }, { emoji: '✉️', testo: 'La metto nella busta' },
+        { emoji: '📮', testo: 'La imbuco' }, { emoji: '📬', testo: 'La lettera arriva' }] },
+    ],
+  },
 };
 
 /* Frasi di rinforzo positivo e di incoraggiamento (mai punitive).
