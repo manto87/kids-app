@@ -6,8 +6,8 @@ per bambini con deficit cognitivo.
 È una **PWA** (Progressive Web App): si apre dal browser, si installa sulla
 schermata home del telefono o del tablet come una vera app e funziona anche
 **senza connessione**. Non richiede installazioni da store e non raccoglie
-dati — a parte il riconoscimento vocale opzionale della sezione Inglese
-(spento di default, va acceso dal genitore): vedi sotto.
+dati. Il microfono (solo in Inglese) è spento di default: con «Riascolta» la
+voce resta sul telefono, solo con «Riconosci» viene inviata a Google o Apple.
 
 ## Cosa contiene
 
@@ -24,7 +24,9 @@ La home è divisa per **materia**, un solo livello di menu in più rispetto a pr
   - **🧩 Sillabe** — esercizio di lettura sillabica ispirato ai fogli usati a scuola: 5 gruppi di lettere per ora (B, C, F, M, S), ciascuno con le sue 5 sillabe (BA/BE/BI/BO/BU...) da **trascinare** con il dito sullo spazio vuoto della parola giusta, scelta guardando il disegno (es. BA + NANA = banana 🍌). Ogni sillaba ha più parole possibili (es. BA → banana o balena): a ogni ingresso nel gioco se ne pesca una a caso, così lo stesso gruppo non propone sempre le stesse parole. Trascinamento vero, nessuna penalità sul tentativo sbagliato: la sillaba torna semplicemente al suo posto e si può riprovare.
   - **🗣️ Parole** — prime parole divise in categorie semplici: Famiglia, Animali, Cibo, Oggetti.
   - **✍️ Scrivi le Lettere (dettato)** — come sopra, ma per le lettere: la voce pronuncia il suono e il bambino lo scrive col dito.
-- **🇬🇧 Inglese** — prime parole semplici in inglese, per ora la categoria Famiglia (Mum, Dad, Grandma, Grandpa, Brother, Sister, Baby), pronunciate con voce e accento inglese. Oltre al solito gioco a tocco, se il genitore attiva il riconoscimento vocale (area genitori, spento di default) compare anche "🎤 Ripeti la parola": il bambino pronuncia la parola nel microfono e viene riconosciuta in modo tollerante (piccoli errori di pronuncia vanno bene), senza mai penalità. Disponibile solo sui dispositivi/browser che supportano il riconoscimento vocale; altrove resta comunque il gioco a tocco.
+- **🇬🇧 Inglese** — prime parole semplici in inglese, per ora la categoria Famiglia (Mum, Dad, Grandma, Grandpa, Brother, Sister, Baby), pronunciate con voce e accento inglese. Se il genitore accende il microfono (area genitori) compare anche "🎤 Ripeti la parola", in due modi:
+  - **🎙️ Riascolta** — il bambino ripete la parola e riascolta la propria voce. Funziona su ogni telefono con un microfono, anche su iPhone con l'app sulla schermata Home e senza connessione; la registrazione resta in memoria e sparisce cambiando schermata.
+  - **🎤 Riconosci** — il telefono controlla la parola, in modo tollerante. Usa un servizio di Google o Apple. Non è proposto su iPhone con l'app sulla schermata Home, dove Safari non risponde; se altrove si guasta, l'app passa da sola a «Riascolta».
 - **🔬 Scienze** — gli animali, con indovinelli da risolvere **trascinando**:
   - **🍽️ Dai da mangiare** — un animale si presenta ("Faccio muu e ti do il latte. Cosa mangio?") e si porta il cibo giusto nel suo piatto.
   - **🥩 Cosa mangiano** — si divide ogni animale tra erbivori, carnivori e onnivori.
@@ -54,7 +56,8 @@ Nessuna penalità sulla risposta sbagliata in nessuna attività: la scelta/tasti
   - difficoltà adattiva on/off; in manuale, numero di scelte nel gioco (per bambino)
   - scrittura MAIUSCOLO/minuscolo (per bambino)
   - velocità della voce, voce e suoni di festa (per il dispositivo)
-  - riconoscimento vocale per l'Inglese on/off (per il dispositivo, spento di default, con nota sulla privacy) e un test diagnostico "🔬 Prova il microfono" per capire se il problema è il permesso del microfono o il motore di riconoscimento — utile specialmente su iPhone, dove il riconoscimento a volte non funziona se l'app è installata sulla schermata Home invece che aperta nel browser
+  - microfono per l'Inglese: spento, Riascolta o Riconosci (per il dispositivo, con nota sulla privacy)
+  - "🔬 Prova voce e microfono": tre prove separate e un riassunto da copiare per chi deve capire un problema
   - progressi per bambino con livello per attività e azzeramento
 
 ## Come provarla
@@ -76,6 +79,9 @@ poi apri `http://localhost:8000` dal browser (meglio se da telefono/tablet sulla
 
 > La voce usa la sintesi vocale del dispositivo (`SpeechSynthesis`): su Android
 > verifica che sia installata la voce italiana di Google; su iOS è già inclusa.
+> Se non si sente nulla: area genitori → «Prova voce e microfono».
+
+Gli aggiornamenti si scaricano da soli e si attivano tornando alla home.
 
 ## Struttura del codice
 
@@ -83,10 +89,12 @@ poi apri `http://localhost:8000` dal browser (meglio se da telefono/tablet sulla
 index.html            pagina unica dell'app
 css/style.css         stile (variabili, pulsanti grandi, animazioni delicate)
 js/data.js            contenuti: numeri, lettere, parole, frasi di rinforzo
-js/app.js             navigazione, sintesi vocale, gioco, area genitori
+js/voce.js            voce, registrazione e riconoscimento vocale
+js/app.js             navigazione, giochi, area genitori
 manifest.webmanifest  installazione come app
 sw.js                 funzionamento offline (cache)
 icons/                icona dell'app (SVG + PNG)
+test/                 prove automatiche (Playwright), eseguite prima di ogni pubblicazione
 ```
 
 Nessuna dipendenza, nessun passaggio di build: HTML, CSS e JavaScript puri.

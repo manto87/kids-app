@@ -90,11 +90,11 @@ button {
 .barra .titolo-schermata {
   flex: 1;
   text-align: center;
-  font-size: 30px;
+  font-size: clamp(20px, 6.4vw, 30px);
+  line-height: 1.15;
   font-weight: bold;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-wrap: balance;   /* i titoli lunghi vanno su due righe, mai troncati */
+  min-width: 0;
 }
 
 .btn-genitori { position: relative; font-size: 28px; opacity: 0.55; }
@@ -1058,7 +1058,60 @@ button {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
+/* ---------- home: le 4 materie tutte visibili senza scorrere ---------- */
+
+.menu-materie {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-content: center;
+}
+.menu-materie .btn-modulo {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: 6px;
+  min-height: clamp(120px, 24vh, 200px);
+  padding: 14px 6px;
+  font-size: clamp(20px, 6.4vw, 32px);
+}
+.menu-materie .emoji { font-size: 60px; }
+
+/* ---------- voce e microfono ---------- */
+
+.opzione .nota + .valori, .opzione .valori + .nota { margin-top: 10px; }
+
+.avviso-voce {
+  margin: 14px 0 0;
+  padding: 12px 16px;
+  text-align: center;
+  background: #fdf0c8;
+  border-radius: 18px;
+}
+
+.ripeti-azioni { display: flex; flex-direction: column; gap: 14px; }
+.ripeti-azioni .btn-grande { width: 100%; padding: 16px 10px; }
+.ripeti-coppia { display: flex; gap: 14px; }
+.ripeti-coppia #btn-mia-voce:not([hidden]) ~ #btn-microfono,
+.ripeti-coppia #btn-mia-voce { font-size: 25px; }
+.livello-mic { visibility: hidden; margin: 14px 0 4px; }
+.livello-mic.acceso { visibility: visible; }
+.livello-mic .riempimento { background: var(--rosa); transition: none; }
+.livello-mic.finito:not(.acceso) { display: none; }
+.stato-ascolto { text-align: center; min-height: 30px; margin: 8px 0 12px; }
+.dettaglio.compatto { gap: 6px; }
+.dettaglio.compatto + .gioco-domanda { margin: 8px 0; }
+
+.diagnosi { user-select: text; -webkit-user-select: text; }
+
+.da-confermare { background: var(--rosso-soft); color: #fff; border-radius: 18px; }
+
 /* ---------- schermi piccoli ---------- */
+
+@media (max-height: 620px) {
+  .home-testata .logo svg { width: 84px; height: 84px; }
+  .home-testata h1 { margin: 4px 0; }
+}
 
 @media (max-width: 380px) {
   body { font-size: 18px; }

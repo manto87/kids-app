@@ -1,13 +1,14 @@
 /* Service worker: rende l'app utilizzabile anche senza connessione.
    Alza VERSIONE quando cambiano i file, per aggiornare la cache. */
 
-const VERSIONE = 'impara-v20';
+const VERSIONE = 'impara-v21';
 
 const FILE_DA_SALVARE = [
   '.',
   'index.html',
   'css/style.css',
   'js/data.js',
+  'js/voce.js',
   'js/app.js',
   'manifest.webmanifest',
   'icons/icon.svg',
@@ -17,7 +18,10 @@ const FILE_DA_SALVARE = [
 
 self.addEventListener('install', (evento) => {
   evento.waitUntil(
-    caches.open(VERSIONE).then((cache) => cache.addAll(FILE_DA_SALVARE))
+    // 'reload' salta la cache del browser: senza, una versione nuova potrebbe
+    // salvarsi un misto di file nuovi e vecchi
+    caches.open(VERSIONE).then((cache) =>
+      cache.addAll(FILE_DA_SALVARE.map((f) => new Request(f, { cache: 'reload' }))))
   );
   self.skipWaiting();
 });

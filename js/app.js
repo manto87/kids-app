@@ -47,7 +47,8 @@
   let attivoId = null;
 
   /* Impostazioni del dispositivo (valgono per tutti i bambini). */
-  const DISPOSITIVO_DEFAULT = { velocita: 0.62, audio: true, suoni: true, riconoscimentoVocale: false };
+  const DISPOSITIVO_DEFAULT = { velocita: 0.62, audio: true, suoni: true, microfono: 'spento' };
+  // microfono: 'spento' | 'riascolta' (resta sul telefono) | 'riconosci' (servizio esterno)
   let dispositivo = { ...DISPOSITIVO_DEFAULT };
 
   function salvaDispositivo() {
@@ -74,7 +75,12 @@
     // impostazioni del dispositivo (nuovo formato o migrazione dal vecchio)
     try {
       const disp = JSON.parse(localStorage.getItem('dispositivo') || 'null');
-      if (disp) dispositivo = { ...DISPOSITIVO_DEFAULT, ...disp };
+      if (disp) {
+        dispositivo = { ...DISPOSITIVO_DEFAULT, ...disp };
+        // il vecchio interruttore acceso/spento del riconoscimento vocale
+        if (!disp.microfono && disp.riconoscimentoVocale) dispositivo.microfono = 'riconosci';
+        delete dispositivo.riconoscimentoVocale;
+      }
       else {
         if (vecchie.velocita != null) dispositivo.velocita = vecchie.velocita;
         if (vecchie.audio != null) dispositivo.audio = vecchie.audio;
@@ -322,77 +328,10 @@
     return scelti;
   }
 
-  /* ---------- sintesi vocale (voce italiana, viva e calorosa; e inglese
-     per la sezione Inglese) ---------- */
+  /* ---------- voce: il motore è in voce.js ---------- */
 
-  let voceItaliana = null;
-  let voceInglese = null;
-
-  /* Sceglie la voce più bella disponibile per una lingua: le voci
-     "naturali" di Google/Apple suonano molto più accattivanti di quelle
-     di sistema, e una voce femminile morbida è più adatta a un bambino
-     piccolo. Per l'inglese si preferisce un accento britannico (en-GB),
-     coerente con "mum" e non "mom". */
-  function scegliVoceLingua(prefisso, langPreferita) {
-    if (!('speechSynthesis' in window)) return null;
-    const voci = speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith(prefisso));
-    if (!voci.length) return null;
-    const punteggio = (v) => {
-      const n = (v.name || '').toLowerCase();
-      let s = 0;
-      if (v.lang.toLowerCase() === langPreferita) s += 2;
-      if (/google/.test(n)) s += 6;                                   // voci Google: molto naturali
-      if (/(natural|neural|enhanced|premium|siri)/.test(n)) s += 6;    // voci ad alta qualità
-      if (/(alice|federica|elsa|carla|paola|giulia|chiara|emma)/.test(n)) s += 3; // femminili morbide
-      if (/(luca|diego|cosimo)/.test(n)) s += 1;
-      return s;
-    };
-    voci.sort((a, b) => punteggio(b) - punteggio(a));
-    return voci[0];
-  }
-
-  function scegliVoce() {
-    voceItaliana = scegliVoceLingua('it', 'it-it');
-    voceInglese = scegliVoceLingua('en', 'en-gb');
-  }
-
-  if ('speechSynthesis' in window) {
-    scegliVoce();
-    speechSynthesis.onvoiceschanged = scegliVoce;
-  }
-
-  /* parla(testo, { rate, pitch, festa, alFine, lingua })
-     - festa: consegna allegra ed espressiva (voce più acuta e vivace),
-       usata per i complimenti così suonano davvero entusiasti.
-     - alFine: richiamata quando la frase ha finito di essere pronunciata
-       (o subito, se l'audio è spento) — permette di aspettare la fine
-       vera del parlato invece di indovinare un tempo fisso.
-     - lingua: 'it' (default) o 'en' — usata solo per le parole della
-       sezione Inglese; i complimenti restano sempre in italiano. */
-  function parla(testo, opzioni = {}) {
-    if (!dispositivo.audio || !('speechSynthesis' in window)) {
-      if (opzioni.alFine) opzioni.alFine();
-      return;
-    }
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(testo);
-    const inglese = opzioni.lingua === 'en';
-    u.lang = inglese ? 'en-GB' : 'it-IT';
-    const voce = inglese ? voceInglese : voceItaliana;
-    if (voce) u.voice = voce;
-    if (opzioni.festa) {
-      // acuto e un filo più svelto: suona gioioso, ma resta ancorato alla
-      // velocità scelta dal genitore invece di forzare sempre una velocità
-      // fissa (era la causa principale della voce "troppo veloce")
-      u.rate = opzioni.rate || Math.min(dispositivo.velocita + 0.12, 0.85);
-      u.pitch = opzioni.pitch || (1.3 + Math.random() * 0.2);
-    } else {
-      u.rate = opzioni.rate || dispositivo.velocita;
-      u.pitch = opzioni.pitch || 1.15;
-    }
-    if (opzioni.alFine) { u.onend = opzioni.alFine; u.onerror = opzioni.alFine; }
-    speechSynthesis.speak(u);
-  }
+  Voce.configura({ attiva: () => dispositivo.audio, velocita: () => dispositivo.velocita });
+  const parla = Voce.parla;
 
   // il suono di una lettera isolata ("mm", "p"...) va quasi scandito per
   // essere percepibile: molto più lento della lettura normale
@@ -402,25 +341,25 @@
 
   /* Come parla(), ma aspetta la fine vera del complimento più un momento
      di silenzio prima di richiamare fn — così la domanda successiva non
-     parte incollata (o peggio, sopra) al complimento appena detto. */
+     parte sopra al complimento. fn vale solo per la schermata in cui il
+     complimento è INIZIATO: se intanto si è premuto 🏠, non succede nulla. */
   function parlaEPoi(testo, opzioni, fn) {
-    parla(testo, { ...opzioni, alFine: () => dopo(PAUSA_DOPO_LODE, fn) });
+    const prosegui = sePresente(fn);
+    parla(testo, { ...opzioni, alFine: () => setTimeout(prosegui, PAUSA_DOPO_LODE) });
+  }
+
+  /* Dice una frase e, se nel frattempo il bambino non ha fatto altro,
+     ne aggancia un'altra (es. incoraggiamento → di nuovo la domanda). */
+  function parlaEAggiungi(testo, seguito) {
+    const prosegui = sePresente(seguito);
+    parla(testo, { alFine: (interrotta) => { if (!interrotta) prosegui(); } });
   }
 
   function casuale(lista) {
     return lista[Math.floor(Math.random() * lista.length)];
   }
 
-  /* ---------- riconoscimento vocale (solo Inglese, opzionale) ----------
-     Usa l'API SpeechRecognition del browser: manda l'audio a un servizio
-     cloud (Google/Apple) per trascriverlo, quindi va acceso solo col
-     consenso esplicito del genitore (dispositivo.riconoscimentoVocale,
-     interruttore in area genitori). Se il browser non la supporta, il
-     pulsante "Ripeti la parola" non compare mai (vedi vaiCategoria). */
-  const CostruttoreRiconoscimento = window.SpeechRecognition || window.webkitSpeechRecognition;
-  function riconoscimentoDisponibile() {
-    return !!CostruttoreRiconoscimento;
-  }
+  /* ---------- confronto fra parola detta e parola attesa (Inglese) ---------- */
 
   // distanza di Levenshtein, per tollerare piccoli errori di trascrizione
   function distanza(a, b) {
@@ -468,13 +407,10 @@
 
   /* ---------- suono di festa (Web Audio, nessun file esterno) ---------- */
 
-  let contestoAudio = null;
-
   function suonaTaDa() {
     if (!dispositivo.suoni) return;
     try {
-      contestoAudio = contestoAudio || new (window.AudioContext || window.webkitAudioContext)();
-      if (contestoAudio.state === 'suspended') contestoAudio.resume();
+      const contestoAudio = Voce.contestoAudio();
       // tre note morbide (do-mi-sol): allegro ma non brusco
       [523.25, 659.25, 783.99].forEach((frequenza, i) => {
         const osc = contestoAudio.createOscillator();
@@ -679,8 +615,15 @@
 
   let generazione = 0;
 
+  // cose da spegnere (microfono, registrazioni) quando si cambia schermata
+  let daSpegnere = [];
+  const allUscita = (fn) => daSpegnere.push(fn);
+
   function render(html) {
     generazione++;
+    const vecchie = daSpegnere;
+    daSpegnere = [];
+    vecchie.forEach(fn => fn());
     app.innerHTML = html;
     app.scrollTop = 0;
     window.scrollTo(0, 0);
@@ -690,8 +633,34 @@
      navigato altrove, non fa nulla (niente salti di schermata
      o voci "fantasma" dei giochi precedenti). */
   function dopo(ms, fn) {
+    setTimeout(sePresente(fn), ms);
+  }
+
+  // versione di fn che non fa nulla se la schermata attuale è cambiata
+  function sePresente(fn) {
     const g = generazione;
-    setTimeout(() => { if (g === generazione) fn(); }, ms);
+    return () => { if (g === generazione) fn(); };
+  }
+
+  const testoSicuro = (t) => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+  /* Per le azioni che cancellano dati: il primo tocco chiede conferma,
+     il secondo (entro 4 secondi) esegue. */
+  function conConferma(btn, azione) {
+    if (!btn) return;
+    const testo = btn.textContent;
+    let armato = false;
+    btn.addEventListener('click', () => {
+      if (armato) { azione(); return; }
+      armato = true;
+      btn.textContent = '⚠️ Tocca ancora per confermare';
+      btn.classList.add('da-confermare');
+      dopo(4000, () => {
+        armato = false;
+        btn.textContent = testo;
+        btn.classList.remove('da-confermare');
+      });
+    });
   }
 
   /* Barra superiore: casa a sinistra, titolo al centro,
@@ -712,7 +681,7 @@
      comportamento, sempre uguale, facile da prevedere. */
   function collegaCasa() {
     const btn = document.getElementById('btn-casa');
-    if (btn) btn.addEventListener('click', () => vaiHome());
+    if (btn) btn.addEventListener('click', () => { Voce.zittisci(); vaiHome(); });
   }
 
   /* ---------- FORM PROFILO: crea o modifica un bambino ----------
@@ -732,7 +701,7 @@
         <h1>${esistente ? 'Chi sei?' : 'Ciao!'}</h1>
         <p class="nota grande">Come si chiama il bambino o la bambina?</p>
         <input id="campo-nome" class="campo-nome" type="text" maxlength="16"
-               placeholder="Nome" value="${valoreNome.replace(/"/g, '&quot;')}"
+               placeholder="Nome" value="${testoSicuro(valoreNome)}"
                autocomplete="off" autocapitalize="words">
         <p class="nota grande">È un maschietto o una femminuccia?</p>
         <div class="scelte-genere">
@@ -753,8 +722,7 @@
 
     if (!primo) collegaCasa();
 
-    const btnElimina = document.getElementById('btn-elimina');
-    if (btnElimina) btnElimina.addEventListener('click', () => {
+    conConferma(document.getElementById('btn-elimina'), () => {
       profili = profili.filter(p => p.id !== esistente.id);
       if (attivoId === esistente.id) attivoId = profili[0] ? profili[0].id : null;
       salvaProfili();
@@ -794,19 +762,30 @@
 
   /* ---------- HOME ---------- */
 
+  /* Una versione nuova dell'app si attiva da sola appena si torna alla
+     home: mai a metà di un gioco. (Alla prima installazione non c'è
+     ancora un service worker precedente, e non serve ricaricare.) */
+  let aggiornamentoPronto = false;
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => { aggiornamentoPronto = true; });
+  }
+
   function vaiHome() {
+    if (aggiornamentoPronto) { location.reload(); return; }
     render(`
       ${barra('', { home: true })}
       <div class="home-testata">
         <div class="logo mascotte-dondola">${mascotte('normale', 130, accessoriSbloccati(livelloGlobale(P())), P().accessoriStagione)}</div>
         <h1>Impara con Me</h1>
       </div>
-      <div class="menu-moduli">
+      <div class="menu-moduli menu-materie">
         <button class="btn-modulo indaco" id="vai-matematica"><span class="emoji">🧮</span> Matematica</button>
         <button class="btn-modulo verde" id="vai-italiano"><span class="emoji">📚</span> Italiano</button>
         <button class="btn-modulo rosa" id="vai-inglese"><span class="emoji">🇬🇧</span> Inglese</button>
         <button class="btn-modulo arancio" id="vai-scienze"><span class="emoji">🔬</span> Scienze</button>
       </div>
+      ${dispositivo.audio && Voce.muta() ? `
+      <p class="nota avviso-voce">🔇 La voce del telefono non risponde. Un adulto può controllarla da ⚙️ (tieni premuto) → «Prova voce e microfono».</p>` : ''}
     `);
 
     document.getElementById('vai-matematica').addEventListener('click', () => { parla('Matematica!'); vaiMatematica(); });
@@ -924,7 +903,7 @@
         <span class="mini">${mostraTesto(item.glyph)}</span>
       </button>`).join('');
 
-    const mostraRipeti = idModulo === 'inglese' && dispositivo.riconoscimentoVocale && riconoscimentoDisponibile();
+    const mostraRipeti = idModulo === 'inglese' && modoMicrofono() !== 'spento';
 
     render(`
       ${barra(`${cat.emoji} ${cat.titolo}`)}
@@ -1041,8 +1020,11 @@
     }
 
     app.querySelectorAll('.sillaba-tile').forEach(tile => {
-      rendiTrascinabile(tile, '.sillaba-riga', (riga) => {
-        if (riga && riga.dataset.sillaba === tile.dataset.sillaba) agganciaGiusta(tile, riga);
+      rendiTrascinabile(tile, '.sillaba-riga', (riga, mosso) => {
+        // solo un tocco: la legge; lasciata nel vuoto: non è un errore
+        if (!mosso) { parla(tile.dataset.sillaba); return; }
+        if (!riga || riga.classList.contains('completata')) return;
+        if ( riga.dataset.sillaba === tile.dataset.sillaba) agganciaGiusta(tile, riga);
         else rifiuta(tile);
       });
     });
@@ -1112,17 +1094,21 @@
       </div>`;
   }
 
-  // onConferma(numero, pulisci) — pulisci() svuota il display per riprovare
+  // onConferma(numero, pulisci) — pulisci() svuota il display per riprovare;
+  // se ritorna true la risposta era giusta e la tastiera si ferma (un
+  // doppio tocco su ✓ non deve valere due risposte)
   function collegaTastieraNumerica(onConferma) {
     let inserito = '';
+    let risolto = false;
     const display = document.getElementById('tastiera-display');
     const aggiorna = () => { display.textContent = inserito || '?'; };
     const pulisci = () => { inserito = ''; aggiorna(); };
     app.querySelectorAll('.tasto-num').forEach(tasto => {
       tasto.addEventListener('click', () => {
+        if (risolto) return;
         const t = tasto.dataset.tasto;
         if (t === 'cancella') { inserito = inserito.slice(0, -1); aggiorna(); }
-        else if (t === 'conferma') { if (inserito !== '') onConferma(Number(inserito), pulisci); }
+        else if (t === 'conferma') { if (inserito !== '') risolto = onConferma(Number(inserito), pulisci) === true; }
         else if (inserito.length < 2) { inserito += t; aggiorna(); }
       });
     });
@@ -1239,6 +1225,7 @@
             ? () => vaiLivelloSuperato(() => vaiForme(), livelloGlobale(P()))
             : finito ? () => vaiForme() : () => disegna();
           parlaEPoi(lode(), { festa: true }, dopoLode);
+          return true;
         } else {
           registra('forme', itemId, false);
           pulisci();
@@ -1291,6 +1278,7 @@
           ? () => vaiLivelloSuperato(() => vaiProblemi(), livelloGlobale(P()))
           : () => vaiProblemi();
         parlaEPoi(lode(), { festa: true }, dopoLode);
+        return true;
       } else {
         registra('problemi', problema.id, false);
         pulisci();
@@ -1684,6 +1672,7 @@
           return;
         }
         errori++;
+        let consiglio = incoraggiamento();
         registra('trova-' + idModulo, bersaglio.id, false);
         if (idModulo === 'parole' || idModulo === 'inglese') {
           // nelle parole (italiane e inglesi) la carta sbagliata non si
@@ -1693,284 +1682,295 @@
           dopo(500, () => carta.classList.remove('scossa'));
           if (errori >= 2) {
             app.querySelectorAll('.scelta .figura').forEach(f => { f.hidden = false; });
-            parla(`${incoraggiamento()} Guarda i disegni!`);
-          } else {
-            parla(incoraggiamento());
+            consiglio += ' Guarda i disegni!';
           }
         } else {
           carta.classList.add('sbagliata');
           carta.disabled = true;
-          parla(incoraggiamento());
         }
-        // ripete la domanda solo se nel frattempo non si è già risposto bene
-        dopo(1800, () => { if (!risolto) parla(domanda, opzioniDomanda); });
+        // finito l'incoraggiamento si ripete la domanda
+        parlaEAggiungi(consiglio, () => parla(domanda, opzioniDomanda));
       });
     });
   }
 
   /* ---------- GIOCO "RIPETI LA PAROLA" (solo Inglese, col microfono) ----------
-     Si aggiunge al gioco a tocco, non lo sostituisce: compare solo se il
-     browser supporta SpeechRecognition E il genitore ha dato il consenso
-     esplicito (dispositivo.riconoscimentoVocale, vedi vaiGenitori). Come
-     ovunque nell'app: nessuna penalità sulla risposta non riconosciuta,
-     si può sempre riprovare. */
-  function vaiRipeti(cat) {
-    const bersaglio = scegliBersaglio(cat.items, 'ripeti-inglese');
+     Due modi, scelti dal genitore (dispositivo.microfono):
+     - 'riascolta': il bambino ripete e riascolta la propria voce accanto a
+       quella modello. Funziona ovunque ci sia un microfono e nulla esce
+       dal telefono;
+     - 'riconosci': il telefono controlla la parola (servizio esterno).
+     Se il riconoscimento non risponde si passa da soli a 'riascolta': un
+     guasto del telefono non deve mai sembrare un errore del bambino. */
+
+  function modoMicrofono() {
+    const m = dispositivo.microfono;
+    if (m === 'spento') return 'spento';
+    if (m === 'riconosci' && Voce.riconoscimentoAffidabile()) return 'riconosci';
+    return Voce.registrazioneDisponibile() ? 'riascolta' : 'spento';
+  }
+
+  let guastiRiconoscimento = 0;   // di fila; dopo 2 si cambia modo stabilmente
+
+  function vaiRipeti(cat, modo = modoMicrofono()) {
+    const attivita = modo === 'riconosci' ? 'ripeti-inglese' : 'riascolta-inglese';
+    const bersaglio = scegliBersaglio(cat.items, attivita);
 
     render(`
       ${barra(`🎤 ${cat.titolo}`)}
       ${barraLivello()}
-      <div class="dettaglio">
+      <div class="dettaglio compatto">
         <div class="figura">${bersaglio.emoji}</div>
         <div class="glifone parola">${mostraTesto(bersaglio.glyph)}</div>
       </div>
       <div class="gioco-domanda">
         <button class="btn-ripeti" id="btn-ascolta">🔊 Ascolta</button>
       </div>
-      <button class="btn-grande" id="btn-microfono">🎤 Ripeti la parola</button>
-      <p class="nota" id="stato-ascolto" style="text-align:center;min-height:26px"></p>
-    `);
-
-    collegaCasa();
-    parla(bersaglio.say, { lingua: 'en' });
-    document.getElementById('btn-ascolta').addEventListener('click', () => parla(bersaglio.say, { lingua: 'en' }));
-
-    const btnMic = document.getElementById('btn-microfono');
-    const stato = document.getElementById('stato-ascolto');
-    let risolto = false;
-    let riconoscimentoAttivo = null;
-
-    // se si torna alla home mentre il microfono sta ascoltando, lo spegne subito
-    const btnCasa = document.getElementById('btn-casa');
-    if (btnCasa) btnCasa.addEventListener('click', () => {
-      if (riconoscimentoAttivo) { try { riconoscimentoAttivo.abort(); } catch {} }
-    });
-
-    btnMic.addEventListener('click', () => {
-      if (risolto || !riconoscimentoDisponibile()) return;
-      const g = generazione;
-      const recognition = new CostruttoreRiconoscimento();
-      recognition.lang = 'en-GB';
-      recognition.continuous = false;
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-      riconoscimentoAttivo = recognition;
-
-      btnMic.classList.add('in-ascolto');
-      btnMic.disabled = true;
-      stato.textContent = '🎧 Ti ascolto...';
-
-      // rete di sicurezza: su alcuni dispositivi/browser il riconoscimento
-      // a volte non emette NESSUN evento (né result né error) — senza
-      // questo timer il microfono resterebbe "in ascolto" per sempre,
-      // senza alcun feedback, esattamente il problema segnalato
-      const timeoutAscolto = setTimeout(() => {
-        if (g !== generazione || riconoscimentoAttivo !== recognition) return;
-        try { recognition.abort(); } catch {}
-        stato.textContent = 'Non ho sentito bene, riprova!';
-        btnMic.classList.remove('in-ascolto');
-        btnMic.disabled = false;
-        riconoscimentoAttivo = null;
-      }, 7000);
-
-      const nonRiconosciuto = (trascrizione) => {
-        registra('ripeti-inglese', bersaglio.id, false);
-        stato.textContent = trascrizione ? `Ho sentito: "${trascrizione}"` : 'Non ho capito bene, riprova!';
-        parla(incoraggiamento());
-      };
-
-      recognition.onresult = (e) => {
-        clearTimeout(timeoutAscolto);
-        if (g !== generazione) return;
-        const risultato = e.results && e.results[0] && e.results[0][0];
-        const trascrizione = risultato ? risultato.transcript : '';
-        if (trascrizione && pronunciaRiconosciuta(trascrizione, bersaglio.say)) {
-          risolto = true;
-          stato.textContent = '';
-          const salito = registra('ripeti-inglese', bersaglio.id, true);
-          festeggiaMascotte();
-          const dopoLode = salito
-            ? () => vaiLivelloSuperato(() => vaiRipeti(cat), livelloGlobale(P()))
-            : () => vaiRipeti(cat);
-          parlaEPoi(lode(), { festa: true }, dopoLode);
-        } else {
-          nonRiconosciuto(trascrizione);
-        }
-      };
-
-      // alcuni browser, quando non trovano nessuna corrispondenza con
-      // sufficiente sicurezza, emettono "nomatch" invece di "result": va
-      // gestito allo stesso modo, altrimenti la parola viene detta ma non
-      // succede visibilmente nulla (il problema segnalato)
-      recognition.onnomatch = () => {
-        clearTimeout(timeoutAscolto);
-        if (g !== generazione) return;
-        nonRiconosciuto('');
-      };
-
-      recognition.onerror = (e) => {
-        clearTimeout(timeoutAscolto);
-        if (g !== generazione) return;
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-          stato.textContent = '🚫 Serve il permesso del microfono.';
-        } else if (e.error === 'no-speech') {
-          stato.textContent = 'Non ho sentito niente, riprova!';
-        } else {
-          stato.textContent = 'Qualcosa non ha funzionato, riprova!';
-        }
-      };
-
-      recognition.onend = () => {
-        clearTimeout(timeoutAscolto);
-        riconoscimentoAttivo = null;
-        if (g !== generazione) return;
-        btnMic.classList.remove('in-ascolto');
-        if (!risolto) btnMic.disabled = false;
-      };
-
-      try {
-        recognition.start();
-      } catch {
-        clearTimeout(timeoutAscolto);
-        riconoscimentoAttivo = null;
-        stato.textContent = 'Non riesco ad ascoltare in questo momento.';
-        btnMic.classList.remove('in-ascolto');
-        btnMic.disabled = false;
-      }
-    });
-  }
-
-  // misura per ~1,8s il livello del microfono e lo mostra come barra (0-100%),
-  // usata solo dal test diagnostico per confermare che il mic riceve audio
-  function misuraLivelloMicrofono(stream, elementoBarra) {
-    return new Promise((resolve) => {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const sorgente = ctx.createMediaStreamSource(stream);
-        const analizzatore = ctx.createAnalyser();
-        analizzatore.fftSize = 512;
-        sorgente.connect(analizzatore);
-        const dati = new Uint8Array(analizzatore.frequencyBinCount);
-        const scadenza = Date.now() + 1800;
-        const passo = () => {
-          analizzatore.getByteTimeDomainData(dati);
-          let somma = 0;
-          for (let i = 0; i < dati.length; i++) { const v = (dati[i] - 128) / 128; somma += v * v; }
-          const rms = Math.sqrt(somma / dati.length);
-          elementoBarra.style.width = Math.min(100, Math.round(rms * 300)) + '%';
-          if (Date.now() < scadenza) requestAnimationFrame(passo);
-          else { ctx.close(); resolve(); }
-        };
-        passo();
-      } catch {
-        resolve();
-      }
-    });
-  }
-
-  /* Schermata diagnostica (area genitori): prova SEPARATAMENTE il permesso
-     del microfono e il riconoscimento vocale vero, per capire ESATTAMENTE
-     dove si blocca su un dispositivo che dà problemi — tipicamente
-     iPhone/Safari, specie se l'app è installata sulla schermata Home
-     invece che aperta nel browser (bug noto di Safari). */
-  function vaiDiagnosticaVoce() {
-    const installata = window.navigator.standalone === true ||
-      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-
-    render(`
-      ${barra('🔬 Test microfono')}
-      <div class="genitori">
-        <p class="nota">Prova separatamente il permesso del microfono e il riconoscimento vocale, per capire dove si blocca su questo dispositivo.</p>
-        <div class="opzione">
-          <div class="etichetta">Come stai usando l'app ora</div>
-          <p class="nota">${installata
-            ? '📱 Installata sulla schermata Home. Su iPhone questa è spesso la causa dei problemi: Safari a volte non fa funzionare il riconoscimento vocale nelle app installate. Se il test qui sotto fallisce, prova ad aprire il sito direttamente da Safari (non dall\'icona in home) e ripeti il test.'
-            : '🌐 Aperta nel browser (non installata sulla schermata Home).'}</p>
+      <div class="barra-progresso livello-mic" id="livello-mic"><div class="riempimento" style="width:0%"></div></div>
+      <p class="nota stato-ascolto" id="stato-ascolto"></p>
+      <div class="ripeti-azioni">
+        <div class="ripeti-coppia">
+          <button class="btn-grande secondario" id="btn-mia-voce" hidden>▶️ Risenti</button>
+          <button class="btn-grande" id="btn-microfono">🎤 Ripeti la parola</button>
         </div>
-        <div class="opzione">
-          <div class="etichetta">Passo 1: permesso microfono</div>
-          <p class="nota" id="diag-mic">In attesa...</p>
-          <div class="barra-progresso" style="margin-top:8px"><div class="riempimento" id="diag-livello" style="width:0%"></div></div>
-        </div>
-        <div class="opzione">
-          <div class="etichetta">Passo 2: riconoscimento vocale</div>
-          <p class="nota" id="diag-riconoscimento">In attesa del passo 1...</p>
-        </div>
-        <div class="valori"><button class="btn-grande" id="btn-avvia-test">▶️ Avvia test</button></div>
+        <button class="btn-grande" id="btn-avanti" hidden>➡️ Avanti</button>
       </div>
     `);
 
     collegaCasa();
+    const modello = () => parla(bersaglio.say, { lingua: 'en' });
+    modello();
 
-    const micTesto = document.getElementById('diag-mic');
-    const livello = document.getElementById('diag-livello');
-    const riconTesto = document.getElementById('diag-riconoscimento');
-    const btnAvvia = document.getElementById('btn-avvia-test');
+    const btnMic = document.getElementById('btn-microfono');
+    const btnVoce = document.getElementById('btn-mia-voce');
+    const btnAvanti = document.getElementById('btn-avanti');
+    const btnAscolta = document.getElementById('btn-ascolta');
+    const stato = document.getElementById('stato-ascolto');
+    const livello = document.getElementById('livello-mic');
+    let risolto = false;
+    let prossimo = () => vaiRipeti(cat, modo);
+    let ferma = () => {};           // ciò che è in corso: microfono o riascolto
+    allUscita(() => ferma());
 
-    btnAvvia.addEventListener('click', async () => {
-      btnAvvia.disabled = true;
-      micTesto.textContent = '🎙️ Chiedo il permesso del microfono...';
-      riconTesto.textContent = 'In attesa del passo 1...';
-      livello.style.width = '0%';
+    const inAscolto = (attivo) => {
+      btnMic.classList.toggle('in-ascolto', attivo);
+      [btnMic, btnVoce, btnAvanti, btnAscolta].forEach(b => { b.disabled = attivo; });
+      livello.classList.toggle('acceso', attivo && modo === 'riascolta');
+    };
 
-      let stream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      } catch (e) {
-        micTesto.textContent = `❌ Permesso negato o microfono non disponibile (${e.name}). Controlla le impostazioni del browser/telefono per il microfono di questo sito.`;
-        btnAvvia.disabled = false;
-        return;
-      }
+    // una sola volta per parola
+    const premia = () => {
+      if (risolto) return false;
+      risolto = true;
+      const salito = registra(attivita, bersaglio.id, true);
+      if (salito) prossimo = () => vaiLivelloSuperato(() => vaiRipeti(cat, modo), livelloGlobale(P()));
+      festeggiaMascotte();
+      return true;
+    };
 
-      micTesto.textContent = '✅ Permesso concesso — parla un momento, la barra qui sotto deve muoversi...';
-      await misuraLivelloMicrofono(stream, livello);
-      stream.getTracks().forEach(t => t.stop());
-      micTesto.textContent = '✅ Microfono OK';
+    const spiega = (testoScritto, testoParlato) => {
+      stato.textContent = testoScritto;
+      parla(testoParlato || incoraggiamento());
+    };
 
-      if (!riconoscimentoDisponibile()) {
-        riconTesto.textContent = '❌ Questo browser non offre il riconoscimento vocale.';
-        btnAvvia.disabled = false;
-        return;
-      }
+    const senzaPermesso = () => {
+      stato.textContent = '🚫 Il microfono non è permesso. Un adulto può attivarlo nelle impostazioni del telefono.';
+    };
 
-      riconTesto.textContent = '🎧 Ora prova a dire una parola qualsiasi ad alta voce (hai 8 secondi)...';
-      const recognition = new CostruttoreRiconoscimento();
-      recognition.lang = 'en-GB';
-      recognition.continuous = false;
-      recognition.interimResults = false;
+    /* --- ripeti e riascolta --- */
+    let miaTraccia = null;
+    const riascolta = (alFine) => {
+      ferma();
+      ferma = Voce.riproduci(miaTraccia, alFine && sePresente(alFine));
+    };
 
-      const timeout = setTimeout(() => {
-        try { recognition.abort(); } catch {}
-        riconTesto.textContent = '❌ Nessuna risposta entro 8 secondi: il motore di riconoscimento non funziona su questo dispositivo/rete in questo momento' +
-          (installata ? " (prova ad aprire il sito da Safari invece che dall'icona in home)." : '.');
-        btnAvvia.disabled = false;
-      }, 8000);
+    function ascoltaERegistra() {
+      inAscolto(true);
+      stato.textContent = '🎙️ Un attimo...';
+      ferma = Voce.registra({
+        suInizio: () => { stato.textContent = '👂 Parla adesso!'; },
+        suLivello: (l) => { livello.firstElementChild.style.width = Math.round(l * 100) + '%'; },
+        suEsito: (esito) => {
+          inAscolto(false);
+          if (esito.tipo === 'permesso') { senzaPermesso(); return; }
+          if (esito.tipo === 'silenzio') { spiega('Non ho sentito. Avvicinati e riprova!', 'Avvicinati e riprova!'); return; }
+          if (esito.tipo !== 'voce') { spiega('Il microfono non è partito. Tocca ancora!', 'Tocca ancora!'); return; }
+          miaTraccia = esito.traccia;
+          stato.textContent = '👂 Questa è la tua voce!';
+          livello.classList.add('finito');
+          btnVoce.hidden = false;
+          btnAvanti.hidden = false;
+          btnMic.textContent = '🎤 Ancora';
+          btnMic.classList.add('secondario');
+          // un istante perché il telefono torni al volume normale
+          dopo(350, () => riascolta(() => { if (premia()) parla(lode(), { festa: true }); }));
+        },
+      });
+    }
 
-      recognition.onresult = (e) => {
-        clearTimeout(timeout);
-        const t = e.results[0] && e.results[0][0] && e.results[0][0].transcript;
-        riconTesto.textContent = `✅ Il riconoscimento FUNZIONA — ho capito: "${t || ''}"`;
-        btnAvvia.disabled = false;
-      };
-      recognition.onnomatch = () => {
-        clearTimeout(timeout);
-        riconTesto.textContent = '⚠️ Il motore ha risposto ma non ha capito la parola (nomatch): funziona, serve solo parlare più chiaro o più vicino.';
-        btnAvvia.disabled = false;
-      };
-      recognition.onerror = (e) => {
-        clearTimeout(timeout);
-        riconTesto.textContent = `❌ Errore del motore: "${e.error}".` +
-          (e.error === 'not-allowed' ? ' Il permesso per il riconoscimento vocale è diverso da quello generico del microfono: controllalo nelle impostazioni del browser.' : '');
-        btnAvvia.disabled = false;
-      };
+    /* --- riconoscimento --- */
+    function ascoltaERiconosci() {
+      inAscolto(true);
+      stato.textContent = '👂 Parla adesso!';
+      ferma = Voce.riconosci({
+        lingua: 'en-GB',
+        accetta: (t) => pronunciaRiconosciuta(t, bersaglio.say),
+        suEsito: (esito) => {
+          inAscolto(false);
+          if (esito.tipo === 'giusto' || esito.tipo === 'diverso') guastiRiconoscimento = 0;
+          if (esito.tipo === 'giusto') {
+            stato.textContent = '';
+            btnMic.disabled = true;
+            premia();
+            parlaEPoi(lode(), { festa: true }, () => prossimo());
+          } else if (esito.tipo === 'diverso') {
+            registra(attivita, bersaglio.id, false);
+            spiega(`Ho sentito: "${esito.testo}"`);
+          } else if (esito.tipo === 'silenzio') {
+            spiega('Non ho sentito. Avvicinati e riprova!', 'Avvicinati e riprova!');
+          } else if (Voce.registrazioneDisponibile()) {
+            if (esito.tipo === 'guasto' && ++guastiRiconoscimento >= 2) {
+              dispositivo.microfono = 'riascolta';
+              salvaDispositivo();
+            }
+            vaiRipeti(cat, 'riascolta');
+          } else if (esito.tipo === 'permesso') {
+            senzaPermesso();
+          } else {
+            spiega('Il telefono non risponde, riprova più tardi.');
+          }
+        },
+      });
+    }
 
-      try {
-        recognition.start();
-      } catch (e) {
-        clearTimeout(timeout);
-        riconTesto.textContent = `❌ Impossibile avviare il riconoscimento: ${e.message || e}`;
-        btnAvvia.disabled = false;
-      }
+    btnAscolta.addEventListener('click', () => { ferma(); modello(); });
+    btnVoce.addEventListener('click', () => riascolta());
+    btnAvanti.addEventListener('click', () => { ferma(); prossimo(); });
+    btnMic.addEventListener('click', () => {
+      ferma();
+      if (modo === 'riconosci') { if (!risolto) ascoltaERiconosci(); }
+      else ascoltaERegistra();
+    });
+  }
+
+  /* ---------- PROVA VOCE E MICROFONO (area genitori) ----------
+     Tre prove separate, ognuna avviata da un tocco (iPhone lo pretende),
+     e un riassunto da copiare per chi deve capire il problema. */
+
+  let versioneApp = 'non installata';
+  async function leggiVersione() {
+    try {
+      const chiave = (await caches.keys()).filter(c => c.startsWith('impara-')).pop();
+      if (chiave) versioneApp = chiave.replace('impara-', '');
+    } catch {}
+  }
+
+  function vaiDiagnosticaVoce() {
+    const prova = (id, titolo, pulsante) => `
+      <div class="opzione">
+        <div class="etichetta">${titolo}</div>
+        <div class="valori"><button class="btn-valore" id="btn-${id}">${pulsante}</button></div>
+        <p class="nota diagnosi" id="esito-${id}"></p>
+      </div>`;
+
+    render(`
+      ${barra('🔬 Prova')}
+      <div class="genitori">
+        ${prova('prova-voce', '1. La voce dell\'app', '🔊 Fai parlare Gino')}
+        ${Voce.registrazioneDisponibile() ? prova('prova-mic', '2. Il microfono', '🎙️ Registra e riascolta') : ''}
+        ${Voce.riconoscimentoAffidabile() ? `
+          ${prova('prova-ricon', '3. Il riconoscimento delle parole', '🎤 Di\' «baby»')}
+          <p class="nota">Solo in questa prova la voce viene inviata a Google o Apple.</p>` : ''}
+        <div class="opzione">
+          <div class="etichetta">Se qualcosa non va</div>
+          <p class="nota">Copia il risultato e invialo a chi ti aiuta con l'app.</p>
+          <div class="valori"><button class="btn-valore" id="btn-copia">📋 Copia il risultato</button></div>
+          <p class="nota diagnosi" id="riassunto"></p>
+        </div>
+      </div>
+    `);
+    collegaCasa();
+    leggiVersione();
+
+    let ferma = () => {};
+    allUscita(() => ferma());
+    const risultati = {};
+    const collega = (id, avvia) => {
+      const btn = document.getElementById('btn-' + id);
+      if (!btn) return;
+      const el = document.getElementById('esito-' + id);
+      btn.addEventListener('click', () => {
+        ferma();
+        btn.disabled = true;
+        const scrivi = (testo) => { el.textContent = testo; };
+        const fine = sePresente(() => { btn.disabled = false; });
+        avvia(scrivi, (breve, testo) => { risultati[id] = breve; scrivi(testo); fine(); });
+      });
+    };
+
+    collega('prova-voce', (scrivi, concludi) => {
+      if (!dispositivo.audio) { concludi('spenta', '🔇 La voce è spenta nelle impostazioni: riaccendila con «Voce → Accesa».'); return; }
+      scrivi('Sta parlando...');
+      const prima = Voce.stato().fallimenti;
+      parla('Ciao! Sono Gino. Mi senti?', { alFine: (interrotta) => {
+        const s = Voce.stato();
+        if (interrotta) { concludi('interrotta', 'Prova interrotta: tocca di nuovo.'); return; }
+        if (!s.disponibile || s.fallimenti > prima) {
+          concludi('non parte', '❌ Il telefono non pronuncia la frase. Chiudi del tutto l\'app e riaprila; se non basta, riavvia il telefono. Controlla anche che ci sia una voce italiana (su iPhone: Impostazioni → Accessibilità → Contenuto letto → Voci).');
+        } else {
+          concludi('ok', `✅ Il telefono dice di aver parlato (voce: ${s.ultimaVoce}). Se non hai sentito nulla, alza il volume mentre Gino parla, togli il silenzioso e controlla che non siano collegate cuffie Bluetooth.`);
+        }
+      } });
+    });
+
+    collega('prova-mic', (scrivi, concludi) => {
+      scrivi('🎙️ Un attimo...');
+      ferma = Voce.registra({
+        suInizio: () => scrivi('👂 Di\' qualcosa adesso!'),
+        suEsito: (e) => {
+          if (e.tipo === 'voce') {
+            scrivi('▶️ Questa è la registrazione...');
+            dopo(350, () => { ferma = Voce.riproduci(e.traccia, sePresente(() => concludi('ok', '✅ Il microfono funziona: «Ripeti la parola → Riascolta» si può usare.'))); });
+          } else if (e.tipo === 'permesso') {
+            concludi('permesso negato', '❌ Il microfono non è permesso. Su iPhone: Impostazioni → App → Safari → Microfono → Consenti, poi riapri l\'app.');
+          } else if (e.tipo === 'silenzio') {
+            concludi('silenzio', '⚠️ Il microfono è acceso ma non si sente nessuna voce. Parla più vicino e riprova.');
+          } else {
+            concludi(`guasto (${e.dettaglio})`, `❌ Il microfono non è partito (${e.dettaglio}). Chiudi le altre app che lo usano e riprova.`);
+          }
+        },
+      });
+    });
+
+    collega('prova-ricon', (scrivi, concludi) => {
+      scrivi('👂 Di\' «baby» adesso!');
+      ferma = Voce.riconosci({
+        lingua: 'en-GB',
+        accetta: (t) => pronunciaRiconosciuta(t, 'baby'),
+        suEsito: (e) => {
+          if (e.tipo === 'giusto' || e.tipo === 'diverso') concludi(`ok (${e.testo})`, `✅ Funziona. Ho capito: "${e.testo}"`);
+          else if (e.tipo === 'silenzio') concludi('silenzio', '⚠️ Non è arrivata nessuna parola. Parla più vicino e riprova.');
+          else concludi(e.tipo === 'permesso' ? 'permesso negato' : `guasto (${e.dettaglio})`,
+            '❌ Su questo telefono il riconoscimento non risponde. Usa «Riascolta», che funziona senza.' +
+            (Voce.stato().suIPhone ? ' (Su iPhone richiede anche Impostazioni → Generali → Tastiera → Abilita dettatura.)' : ''));
+        },
+      });
+    });
+
+    document.getElementById('btn-copia').addEventListener('click', async () => {
+      const s = Voce.stato();
+      const nomi = { 'prova-voce': 'voce', 'prova-mic': 'microfono', 'prova-ricon': 'riconoscimento' };
+      const testo = [
+        `Impara con Me ${versioneApp}`,
+        ...Object.keys(nomi).map(k => `${nomi[k]}: ${risultati[k] || 'non provato'}`),
+        `voci italiane: ${s.vociItaliane}, usata: ${s.ultimaVoce || 'nessuna'}`,
+        `aperta da: ${s.installata ? 'schermata Home' : 'browser'}`,
+        navigator.userAgent,
+      ].join('\n');
+      const el = document.getElementById('riassunto');
+      el.style.whiteSpace = 'pre-wrap';
+      el.textContent = testo;
+      try { await navigator.clipboard.writeText(testo); el.textContent = '✅ Copiato!\n' + testo; } catch {}
     });
   }
 
@@ -2001,7 +2001,7 @@
         <div class="coriandoli-festa">${coriandoliFesta()}</div>
         <div class="mascotte-balla">${mascotte('felice', 190, accessoriSbloccati(livello), P().accessoriStagione)}</div>
         <h2>Livello ${livello}!</h2>
-        <div style="font-size:26px">${conNome}!</div>
+        <div style="font-size:26px">${testoSicuro(conNome)}!</div>
         ${nuovoAccessorio ? `<div class="sbloccato">🎁 Hai sbloccato: ${nuovoAccessorio.etichetta}!</div>` : ''}
         <button class="btn-grande" id="btn-ancora">🎮 Gioca ancora</button>
         <button class="btn-grande secondario" id="btn-fine">🏠 Basta così</button>
@@ -2012,7 +2012,7 @@
     const fraseSblocco = nuovoAccessorio ? ` Hai sbloccato: ${nuovoAccessorio.etichetta}!` : '';
     parla(`${conNome}! Livello ${livello}!${fraseSblocco} Evviva!`, { festa: true });
     document.getElementById('btn-ancora').addEventListener('click', riparti);
-    document.getElementById('btn-fine').addEventListener('click', () => vaiHome());
+    document.getElementById('btn-fine').addEventListener('click', () => { Voce.zittisci(); vaiHome(); });
   }
 
   /* ---------- GIOCO "COMPLETA LA PAROLA" ----------
@@ -2104,8 +2104,7 @@
           registra('completa', letteraGiusta, false);
           carta.classList.add('sbagliata');
           carta.disabled = true;
-          parla(incoraggiamento());
-          dopo(1800, () => { if (!risolto) parla(parola.say); });
+          parlaEAggiungi(incoraggiamento(), () => parla(parola.say));
         }
       });
     });
@@ -2331,7 +2330,7 @@
     document.getElementById('btn-cancella').addEventListener('click', pulisci);
     document.getElementById('btn-aiuto').addEventListener('click', () => {
       mostraAiuto(false);
-      parla(`Ricalca con il dito. ${parlato}`, opzioniParlato);
+      parlaEAggiungi('Ricalca con il dito.', () => parla(parlato, opzioniParlato));
     });
 
     /* --- controllo con aiuti progressivi --- */
@@ -2364,18 +2363,18 @@
       // primo aiuto: compare la traccia grigia; poi diventa più scura
       mostraAiuto(tentativi >= 2);
       pulisci();
-      parla(tentativi === 1
-        ? `Quasi! Ricalca la traccia grigia. ${parlato}`
-        : `Prova ancora, segui la traccia. ${parlato}`, opzioniParlato);
+      parlaEAggiungi(tentativi === 1 ? 'Quasi! Ricalca la traccia grigia.' : 'Prova ancora, segui la traccia.',
+        () => parla(parlato, opzioniParlato));
     });
   }
 
   /* ---------- AREA GENITORI ---------- */
 
   function vaiGenitori() {
-    const opzione = (titolo, nome, valori) => `
+    const opzione = (titolo, nome, valori, nota = '') => `
       <div class="opzione">
         <div class="etichetta">${titolo}</div>
+        ${nota ? `<p class="nota">${nota}</p>` : ''}
         <div class="valori">
           ${valori.map(v => `
             <button class="btn-valore ${v.attivo ? 'attivo' : ''}" data-opzione="${nome}" data-valore="${v.valore}">
@@ -2392,10 +2391,10 @@
         <div class="riga-profilo ${attivo ? 'attivo' : ''}">
           <button class="btn-profilo" data-scegli="${p.id}">
             <span class="faccia">${faccia}</span>
-            <span class="nome-profilo">${(p.nome || 'Senza nome')}</span>
+            <span class="nome-profilo">${testoSicuro(p.nome || 'Senza nome')}</span>
             ${attivo ? '<span class="spunta">✓</span>' : ''}
           </button>
-          <button class="btn-valore piccolo" data-modifica="${p.id}" aria-label="Modifica ${p.nome}">✏️</button>
+          <button class="btn-valore piccolo" data-modifica="${p.id}" aria-label="Modifica ${testoSicuro(p.nome)}">✏️</button>
         </div>`;
     }).join('');
 
@@ -2437,26 +2436,26 @@
           { testo: '🎵 Accesi', valore: 'true', attivo: dispositivo.suoni },
           { testo: '🔕 Spenti', valore: 'false', attivo: !dispositivo.suoni },
         ])}
-        ${riconoscimentoDisponibile() ? `
+        ${Voce.registrazioneDisponibile() || Voce.riconoscimentoAffidabile() ? opzione('Microfono: «Ripeti la parola» (Inglese)', 'microfono', [
+          { testo: '🔇 Spento', valore: 'spento', attivo: modoMicrofono() === 'spento' },
+          ...(Voce.registrazioneDisponibile() ? [{ testo: '🎙️ Riascolta', valore: 'riascolta', attivo: modoMicrofono() === 'riascolta' }] : []),
+          ...(Voce.riconoscimentoAffidabile() ? [{ testo: '🎤 Riconosci', valore: 'riconosci', attivo: modoMicrofono() === 'riconosci' }] : []),
+        ], `<b>Riascolta</b>: il bambino ripete la parola e riascolta la sua voce. La registrazione resta sul telefono e sparisce subito.
+          ${Voce.riconoscimentoAffidabile()
+            ? '<br><b>Riconosci</b>: il telefono controlla se la parola è giusta. La voce viene inviata a Google o Apple: attivalo solo se sei d’accordo.'
+            : ''}`) : ''}
         <div class="opzione">
-          <div class="etichetta">Riconoscimento vocale (Inglese)</div>
-          <p class="nota">Per far pronunciare le parole inglesi al bambino nel microfono, la sua voce viene inviata a Google o Apple per essere riconosciuta. Attivalo solo se sei d'accordo.</p>
-          <div class="valori">
-            <button class="btn-valore ${dispositivo.riconoscimentoVocale ? 'attivo' : ''}" data-opzione="riconoscimentoVocale" data-valore="true">🎤 Attivo</button>
-            <button class="btn-valore ${!dispositivo.riconoscimentoVocale ? 'attivo' : ''}" data-opzione="riconoscimentoVocale" data-valore="false">🔇 Spento</button>
-          </div>
-          <div class="valori"><button class="btn-valore" id="btn-diagnostica-voce">🔬 Prova il microfono</button></div>
-        </div>` : `
-        <div class="opzione">
-          <div class="etichetta">Riconoscimento vocale (Inglese)</div>
-          <p class="nota">Questo dispositivo/browser non lo supporta: la sezione Inglese resta comunque disponibile col gioco a tocco.</p>
-        </div>`}
+          <div class="etichetta">Qualcosa non si sente?</div>
+          <div class="valori"><button class="btn-valore" id="btn-diagnostica-voce">🔬 Prova voce e microfono</button></div>
+        </div>
+        <p class="nota" id="versione-app"></p>
       </div>
     `);
 
     collegaCasa();
-    const btnDiagnostica = document.getElementById('btn-diagnostica-voce');
-    if (btnDiagnostica) btnDiagnostica.addEventListener('click', () => vaiDiagnosticaVoce());
+    document.getElementById('btn-diagnostica-voce').addEventListener('click', () => vaiDiagnosticaVoce());
+    const scriviVersione = sePresente(() => { document.getElementById('versione-app').textContent = `Versione: ${versioneApp}`; });
+    leggiVersione().then(scriviVersione);
 
     // le impostazioni di difficoltà sono del BAMBINO; voce/suoni/microfono del dispositivo
     app.querySelectorAll('.opzione .btn-valore[data-opzione]').forEach(btn => {
@@ -2469,7 +2468,7 @@
         else if (nome === 'velocita') { dispositivo.velocita = Number(valore); salvaDispositivo(); }
         else if (nome === 'audio') { dispositivo.audio = valore === 'true'; salvaDispositivo(); }
         else if (nome === 'suoni') { dispositivo.suoni = valore === 'true'; salvaDispositivo(); }
-        else if (nome === 'riconoscimentoVocale') { dispositivo.riconoscimentoVocale = valore === 'true'; salvaDispositivo(); }
+        else if (nome === 'microfono') { dispositivo.microfono = valore; salvaDispositivo(); }
         vaiGenitori();
       });
     });
@@ -2487,8 +2486,7 @@
     });
     document.getElementById('btn-nuovo-bambino').addEventListener('click', () => vaiProfiloForm({}));
 
-    const btnAzzera = document.getElementById('btn-azzera');
-    if (btnAzzera) btnAzzera.addEventListener('click', () => {
+    conConferma(document.getElementById('btn-azzera'), () => {
       const prof = profiloAttivo();
       if (prof) { prof.statistiche = {}; salvaProfili(); }
       vaiGenitori();
@@ -2514,6 +2512,7 @@
     'sillabe-s': '🧩 Sillabe S',
     'trova-inglese': '🇬🇧 Trova inglese',
     'ripeti-inglese': '🎤 Ripeti in inglese',
+    'riascolta-inglese': '🎙️ Ripeti e riascolta',
     'scienze-cibo': '🍽️ Dai da mangiare',
     'scienze-dieta': '🥩 Cosa mangiano',
     'scienze-nascita': '🥚 Come nascono',
@@ -2522,7 +2521,7 @@
 
   function bloccoProgressi() {
     const stat = P().statistiche;
-    const nome = P().nome || 'questo bambino';
+    const nome = testoSicuro(P().nome || 'questo bambino');
     const rigaLivelloGino = `<div class="riga-stat">
       <span class="nome-stat">🦊 Livello di Gino</span>
       <span class="val-stat">${livelloGlobale(P())}</span>
@@ -2573,6 +2572,9 @@
   }
 
   /* ---------- avvio ---------- */
+
+  // chiede al telefono di non cancellare i progressi quando fa pulizia
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
   if (profili.length) vaiHome();
   else vaiProfiloForm({ primo: true });
